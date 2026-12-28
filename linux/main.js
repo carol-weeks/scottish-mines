@@ -16,9 +16,9 @@ const WWW = GLib.getenv("THISTLE_KEEP_WWW") || GLib.build_filenamev([HERE, "..",
 const FAKE_SINK = !!GLib.getenv("THISTLE_KEEP_FAKE_SINK");   // tests: sounds are played, but not to the speakers
 const SILENT = !!GLib.getenv("THISTLE_KEEP_SILENT");   // tests: no speech, no sound
 function readText(path) { const [, bytes] = GLib.file_get_contents(path); return new TextDecoder().decode(bytes); }
-const FILES = ["sounds.js", "trivia.js", "world.js", "keep.js", "scene.js"];
+const FILES = ["sounds.js", "voice.js", "trivia.js", "world.js", "keep.js", "scene.js"];
 const NS = (0, eval)(FILES.map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
-  "\n;({ TK, TKW, TKS, TK_TRIVIA, SK, VERSION: TK.VERSION })");
+  "\n;({ TK, TKW, TKS, TKSpeech, TK_TRIVIA, SK, VERSION: TK.VERSION })");
 const TK = NS.TK, TKS = NS.TKS;
 const NAME = TK.APP_NAME;
 
@@ -45,12 +45,40 @@ function fillSettings(s) {
 }
 
 // ---- Speech and sound ---------------------------------------------------------------------
+// The voices: voice_helper.py makes each sentence with Piper, and one player plays them in order.
 class Speaker {
-  constructor() { this.pipe = null; this.proc = null; if (SILENT) return; try { this.proc = Gio.Subprocess.new(["python3", GLib.build_filenamev([HERE, "speak_helper.py"])], Gio.SubprocessFlags.STDIN_PIPE); this.pipe = this.proc.get_stdin_pipe(); } catch (e) { this.proc = null; } }
-  send(line) { if (!this.pipe) return; try { this.pipe.write_all(new TextEncoder().encode(line + "\n"), null); } catch (e) { this.pipe = null; } }
-  say(text, urgent, rate) { this.send("SAY " + Math.round(rate || 175) + " " + (urgent ? 1 : 0) + " 0 " + String(text).replace(/\s+/g, " ")); }
-  stop() { this.send("STOP"); }
-  close() { this.stop(); if (this.proc) this.proc.force_exit(); }
+  constructor() {
+    this.id = 0; this.queue = []; this.now = null; this.said = []; this.failed = 0; this.kind = "";
+    if ((SILENT && !FAKE_SINK) || !Gst) return;
+    try {
+      this.dir = GLib.dir_make_tmp("thistle-keep-XXXXXX");
+      let argv = ["python3", GLib.build_filenamev([HERE, "voice_helper.py"]), this.dir];
+      try { const c = {}; readText(GLib.build_filenamev([HERE, "natural_voices.cfg"])).split("\n").forEach(l => { const i = l.indexOf("="); if (i > 0) c[l.slice(0, i)] = l.slice(i + 1); }); if (c.helper) argv = [c.helper, this.dir, c.narrator, c.man]; } catch (e) { /* no Piper here: eSpeak talks */ }
+      this.proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
+      this.pipe = this.proc.get_stdin_pipe(); this.lines = new Gio.DataInputStream({ base_stream: this.proc.get_stdout_pipe() }); this.listen();
+      this.pb = Gst.ElementFactory.make("playbin", null); if (FAKE_SINK) this.pb.set_property("audio-sink", Gst.ElementFactory.make("fakesink", null));
+      this.bus = this.pb.get_bus(); this.bus.add_signal_watch();
+      this.bus.connect("message", (_b, m) => { if (m.type === Gst.MessageType.EOS || m.type === Gst.MessageType.ERROR) { if (m.type === Gst.MessageType.ERROR) this.failed++; this.pb.set_state(Gst.State.NULL); if (this.now) this.said.push(this.now.text); if (this.said.length > 200) this.said.shift(); this.now = null; this.next(); } });
+    } catch (e) { logError(e); this.pipe = null; }
+  }
+  listen() {
+    this.lines.read_line_async(0, null, (src, res) => {
+      let line = null; try { [line] = src.read_line_finish_utf8(res); } catch (e) { return; }
+      if (line === null || this.closed) return;
+      try { const m = JSON.parse(line); if (m.voices) this.kind = m.voices; else { const q = this.queue.find(q => q.id === m.id); if (q) { q.path = m.path; q.ready = true; this.next(); } } } catch (e) { logError(e); }
+      this.listen();
+    });
+  }
+  next() {
+    if (this.now || !this.queue.length || !this.queue[0].ready) return;
+    const q = this.queue.shift(); if (!q.path) { this.failed++; this.next(); return; }
+    this.now = q; this.pb.set_property("uri", GLib.filename_to_uri(q.path, null)); this.pb.set_state(Gst.State.PLAYING);
+  }
+  send(o) { if (!this.pipe) return; try { this.pipe.write_all(new TextEncoder().encode(JSON.stringify(o) + "\n"), null); } catch (e) { this.pipe = null; } }
+  // parts: text, or a list of [who, words]. rate: 175 is normal.
+  say(parts, urgent, rate) { if (!this.pipe) return; if (urgent) this.stop(); for (const s of NS.TKSpeech.split(parts)) { const q = { id: ++this.id, text: s.text }; this.queue.push(q); this.send({ id: q.id, who: s.who, speed: Math.round((rate || 175) / 1.75), text: s.text }); } }
+  stop() { if (!this.pipe) return; this.queue = []; this.now = null; this.pb.set_state(Gst.State.NULL); this.send({ drop: this.id }); }
+  close() { this.closed = true; this.stop(); if (this.bus) this.bus.remove_signal_watch(); if (this.pipe) try { this.pipe.close(null); } catch (e) { /* gone */ } }
 }
 class Audio {
   constructor(settings) {
@@ -87,7 +115,7 @@ class Audio {
 }
 
 // ---- The window --------------------------------------------------------------------------------
-const TABS = [["story", "_Play"], ["journal", "_Records"], ["account", "Sign _In"], ["settings", "Setti_ngs"], ["about", "_About"]];
+const TABS = [["story", "_Play"], ["journal", "_Records"], ["account", "Sign _In and Save Progress"], ["settings", "Setti_ngs"], ["about", "_About"]];
 const WORLD_KEYS = [["forward", "Walk forward", "Up arrow or W"], ["back", "Walk back", "Down arrow or S"], ["left", "Turn left", "Left arrow"], ["right", "Turn right", "Right arrow"], ["dig", "Dig, or shoo", "X"], ["place", "Put down", "P"], ["use", "Use, open or talk", "Enter"], ["jump", "Climb or jump", "Space"],
   ["find", "Finder", "N"], ["journey", "Walk to target", "J"], ["beacon", "Where is my target", "B"], ["look", "Look around", "L"], ["scan", "What is near", "R"], ["where", "Where am I", "I"], ["pack", "My pack", "E"], ["craft", "Craft", "C"], ["prev", "Hold previous", "Comma"], ["next", "Hold next", "Period"],
   ["goals", "Goals", "G"], ["hint", "Hint", "T"], ["health", "Health and food", "H"], ["eat", "Eat", "F"], ["question", "Hamish's question", "Q"], ["sideleft", "Step left", "A"], ["sideright", "Step right", "D"], ["lookup", "Look up", "Page Up"], ["lookdown", "Look down", "Page Down"], ["looklevel", "Look ahead", "Home"], ["down", "Climb down", "Z"], ["menu", "Game menu", "Escape"]];
@@ -116,8 +144,8 @@ class Win {
     this.win.show_all();
   }
   // ---- helpers
-  // spoken: what the host says, when it differs from what is shown (the Spelling Bee word). It is spoken even if the voice is off.
-  say(text, urgent, spoken) { if (!text) return; this.lastText = spoken || text; this.status.set_text(text); if (spoken) this.speaker.say(spoken, urgent, this.settings.rate); else if (this.settings.speech) this.speaker.say(text, urgent, this.settings.rate); }
+  // parts: who says what, when more than the storyteller talks.
+  say(text, urgent, parts) { if (!text) return; this.lastText = text; this.lastSaid = parts || text; this.status.set_text(text); if (this.settings.speech) this.speaker.say(this.lastSaid, urgent, this.settings.rate); }
   name(widget, name, desc) {
     const acc = widget.get_accessible();
     if (acc) { if (name) Atk.Object.prototype.set_name.call(acc, name); if (desc) Atk.Object.prototype.set_description.call(acc, desc); }
@@ -197,6 +225,11 @@ class Win {
     this.audio.play("hello");
     this.say((first ? "Welcome to " + NAME + "! " : "") + "Who is playing today? Choose your name, make a new profile, or play as a guest. Press F1 for help.", false);
   }
+  whichGame(name, g) {
+    const old = this.store.users[name].game, a = this.plain("Open the saved game: " + old.name + ", level " + old.best, () => this.storyPage()), b = this.plain("Keep the game I just played: " + g.name + ", level " + g.best, () => { this.setStory(g); this.storyPage("Saved for " + name + "."); });
+    this.page("which", "Which game?", [this.label(name + " already has a saved game. Which one do you want? If you keep the new one, it replaces the saved one."), a, b], a, () => this.storyPage(), "account");
+    this.say(name + " already has a saved game. Open the saved game, or keep the game you just played? If you keep the new one, it replaces the saved one.", true);
+  }
   signIn(name) {
     const u = this.store.users[name]; if (!u.salt) { this.useProfile(name); return; }
     const [box, e] = this.entry("_Password:", true);
@@ -229,7 +262,9 @@ class Win {
     if (name) { const u = this.store.users[name]; u.settings = fillSettings(u.settings); u.game = TK.fixState(u.game); this.settings = u.settings; this.store.last = name; saveStore(this.store); }
     else { this.settings = fillSettings({}); this.guestGame = null; }
     this.audio.settings = this.settings; this.applyStyle();
-    this.storyPage(name ? (fresh ? "Welcome, " + name + "!" : "Welcome back, " + name + "!") : "Hi, guest! Your game will not be saved. Choose Sign In to make a profile.");
+    // A guest who signs in brings the game along.
+    if (this.carry) { const g = this.carry; this.carry = null; if (name && !fresh) { const old = this.store.users[name].game; if (!old || !old.name) this.setStory(g); else { this.whichGame(name, g); return; } } }
+    this.storyPage(name ? (fresh ? "Welcome, " + name + "!" : "Welcome back, " + name + "!") : "Hi, guest! Your game is not saved yet. Choose Sign In and Save Progress to keep it.");
   }
   // ---- the game: every page comes from TK.view(st); the block world has its own page
   storyPage(greet) { const g = this.storyOf(); if (g && g.name) this.play(g, greet); else this.beginNew(greet); }
@@ -246,6 +281,14 @@ class Win {
     try { next = fn(); } catch (e) { logError(e); this.say("Something went wrong: " + e.message, true); return; }
     this.setStory(this.st); this.showScreen(next);
   }
+  // Some choices belong to the app: signing in, and saving.
+  pick(c) { if (c.app === "account") this.accountPage(); else if (c.app === "save") this.saveNow(); else this.act(() => c.go()); }
+  saveNow() {
+    if (!this.signedIn) return;
+    if (this.st) this.setStory(this.st); this.unsaved = 0;
+    if (!this.user) { this.accountPage(); return; }
+    const ok = this.persist(); this.audio.play(ok ? "badge" : "wrong"); this.say(ok ? "Your progress is saved, " + this.user + "." : "Your progress could not be saved. Is the disk full?", true);
+  }
   showScreen(scr, greet) {
     this.shown = scr;
     if (scr.world) { this.worldPage(scr, greet); return; }
@@ -259,19 +302,19 @@ class Win {
       kids.push(box, this.button("_Enter", send));
       focus = e;
     }
-    const bs = scr.choices.map((c, i) => this.plain((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => this.act(() => c.go())));
+    const bs = scr.choices.map((c, i) => this.plain((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => this.pick(c)));
     kids.push(...bs);
-    kids.push(this.button("_Hear it again", () => this.say(scr.text, true), "Key R"));
+    kids.push(this.button("_Hear it again", () => this.say(scr.text, true, scr.said), "Key R"));
     this.page("game", scr.title, kids, focus || bs[0], scr.back ? () => this.act(scr.back) : () => this.say(this.st.page === "hub" ? "This is the main menu. Your game is saved." : "Choose one of the answers.", true), "story");
     this.keyFn = k => {
       const n = k === "0" ? 10 : parseInt(k, 10);
-      if (n >= 1 && n <= Math.min(10, scr.choices.length)) { this.audio.play("click", 0.5); this.act(() => scr.choices[n - 1].go()); return true; }
-      if (k === "r" || k === "R") { this.say(scr.text, true); return true; }
+      if (n >= 1 && n <= Math.min(10, scr.choices.length)) { this.audio.play("click", 0.5); this.pick(scr.choices[n - 1]); return true; }
+      if (k === "r" || k === "R") { this.say(scr.text, true, scr.said); return true; }
       return false;
     };
     if (scr.sound) this.audio.play(scr.sound);
     if (/You earned the badge/.test(scr.text)) this.later(900, () => this.audio.play("badge"));
-    this.say((greet ? greet + " " : "") + scr.text, true);
+    this.say((greet ? greet + " " : "") + scr.text, true, (greet ? [["narrator", greet]] : []).concat(scr.said || [["narrator", scr.text]]));
   }
   // ---- the block world: a picture to look at, and one key or button for each move
   leaveWorld() { if (this.glideTimer) { GLib.source_remove(this.glideTimer); this.glideTimer = 0; } this.area = null; if (this.unsaved) { this.unsaved = 0; this.setStory(this.st); } }
@@ -335,17 +378,17 @@ class Win {
     let text;
     if (this.user) {
       const g = this.storyOf();
-      text = "You are signed in as " + this.user + ". Your game saves by itself after every choice." + (g && g.name ? " Your builder is " + g.name + "." : "");
-      items.push(this.label(text), this.button("_Save my game now", () => { const okSaved = saveStore(this.store); this.audio.play(okSaved ? "badge" : "wrong"); this.say(okSaved ? "Saved! Your game is safe." : "Could not save. Is the disk full?", true); }),
+      this.persist(); text = "You are signed in as " + this.user + ", and your progress is saved. Your game also saves by itself while you play. Control and S saves at any time." + (g && g.name ? " Your builder is " + g.name + "." : "");
+      items.push(this.label(text), this.button("_Save my progress now", () => this.saveNow()),
         this.button("_Change my password", () => this.passwordPage()), this.button("S_witch profile", () => this.signInPage()), this.button("Make a _new profile", () => this.newProfilePage()));
       if (g && g.name) items.push(this.button("Start _over with a new builder", () => this.confirmNew()));
     } else {
-      text = "You are a guest, so your game is not saved yet. Make a profile to keep it.";
-      items.push(this.label(text), this.button("_Make a profile and keep my game", () => this.newProfilePage(true)), this.button("Sign _in as someone else", () => this.signInPage()));
+      text = "You are a guest, so your game is not saved yet. Sign in, or make a profile, and you keep this game.";
+      items.push(this.label(text), this.button("_Make a profile and keep my game", () => this.newProfilePage(true)), this.button("Sign in to a profile I already _have", () => { this.carry = this.guestGame && this.guestGame.name ? this.guestGame : null; this.signInPage(); }));
     }
     items.push(this.label("Your game is kept on this computer, in your own folder: " + PROFILES + ". Nothing is sent anywhere."));
-    this.page("account", "Sign In", items, items[1], () => this.storyPage(), "account");
-    this.say("Sign In. " + text, true);
+    this.page("account", "Sign In and Save Progress", items, items[1], () => this.storyPage(), "account");
+    this.say("Sign In and Save Progress. " + text, true);
   }
   passwordPage() {
     const u = this.store.users[this.user];
@@ -384,7 +427,8 @@ class Win {
     if (name === "F1") { if (this.pageId !== "help") this.helpPage(this.signedIn ? () => this.storyPage() : () => this.signInPage()); return true; }
     if (name === "F2") { st.speech = !st.speech; this.persist(); if (!st.speech) this.speaker.stop(); this.speaker.say(st.speech ? "Voice on." : "Voice off.", true, st.rate); return true; }
     if (name === "F3") { st.sounds = !st.sounds; this.persist(); this.say(st.sounds ? "Sound effects on." : "Sound effects off.", true); return true; }
-    if (name === "F5") { if (this.lastText) this.say(this.lastText, true); return true; }
+    if (name === "F5") { if (this.lastText) this.say(this.lastText, true, this.lastSaid); return true; }
+    if (ctrl && (name === "s" || name === "S")) { this.saveNow(); return true; }
     if (ctrl && /^[1-5]$/.test(name) && this.signedIn) { this.openTab(TABS[parseInt(name, 10) - 1][0]); return true; }
     if (name === "Escape") { this.speaker.stop(); if (this.backFn) this.backFn(); return true; }
     const focus = this.win.get_focus(), typing = focus instanceof Gtk.Entry || focus instanceof Gtk.TextView;
@@ -416,11 +460,29 @@ function selfTest(w) {
   r.choose(/Yes, start/); check(w.win.get_focus() === w.area, "the world has focus"); r.tutorial(); r.choose(/Go to level 1/); r.level(1);
   check(w.st.dog && w.st.best === 2, "level 1 is won"); r.choose(/^Go on to level/); r.choose(/Begin/); w.keyFn("Up");
   w.openTab("account"); check(JSON.parse(readText(PROFILES)).users.Sam.game.best === 2, "the game is saved to disk"); w.openTab("story"); check(w.area, "Play goes back into the world");
+  // A guest plays, signs in to a name that has a game, and keeps the new one; Control and S saves.
+  w.useProfile(null); w.win.get_focus().set_text("Guesty"); w.win.get_focus().activate(); w.keyFn("1"); w.keyFn("1"); w.keyFn("2"); check(w.st.page === "intro" && w.guestGame, "a guest plays");
+  w.saveNow(); check(w.pageId === "account", "a guest who saves is asked to sign in");
+  w.carry = w.guestGame; w.useProfile("Sam"); check(w.pageId === "which", "which game?"); w.setStory(w.guestGame); w.storyPage(); w.saveNow();
+  check(JSON.parse(readText(PROFILES)).users.Sam.game.name === "Guesty", "the guest's game is saved under the name");
   w.journalPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
   print("SELFTEST OK tutorial and level 1 won with the keys of the real window, " + r.count() + " moves, a picture takes " + Math.round(t / frames / 1000) + " ms, " + TK.rankOf(w.st.xp));
   w.quit();
 }
 // A second check: play hundreds of sounds into nowhere, and count the open files.
+function voiceTest(w) {
+  const sp = w.speaker, parts = [["narrator", "The Gatekeeper opens a little door."], ["keeper", "I am the Gatekeeper."], ["hamish", "Aye, would you like a question?"]];
+  let step = 0, t = 0, first = 0; const t0 = () => GLib.get_monotonic_time() / 1000; let began = t0();
+  GLib.timeout_add(GLib.PRIORITY_DEFAULT, 20, () => {
+    const fail = m => { print("VOICE FAILED " + m + " said " + JSON.stringify(sp.said)); w.quit(); return false; };
+    if (t0() - began > 40000) return fail("too slow, step " + step);
+    if (step === 0 && sp.kind) { if (sp.kind !== "natural") return fail("not Piper"); sp.stop(); sp.said = []; sp.say(parts, true, 175); step = 1; }
+    else if (step === 1 && sp.said.length === 3) { sp.said = []; for (let i = 0; i < 60; i++) sp.say("Line number " + i + " that nobody waits for.", true, 175); t = t0(); sp.say("Pine log ahead.", true, 175); step = 2; }
+    else if (step === 2 && sp.said.indexOf("Pine log ahead.") >= 0) { first = t0() - t; sp.said = []; t = t0(); sp.say("Pine log ahead.", true, 175); step = 3; }
+    else if (step === 3 && sp.said.length) { print("VOICE OK Piper, three speakers in order, a new line after 60 quick ones in " + Math.round(first) + " ms, a known line in " + Math.round(t0() - t) + " ms, lines dropped " + (sp.said.length + sp.queue.length < 5) + ", failed " + sp.failed); w.quit(); return false; }
+    return true;
+  });
+}
 function soakTest(w) {
   const files = () => { let n = 0; const e = Gio.File.new_for_path("/proc/self/fd").enumerate_children("standard::name", 0, null); while (e.next_file(null)) n++; e.close(null); return n; };
   const names = NS.SK.SOUND_NAMES.filter(n => n !== "tune"); let i = 0, early = 0, wait = 0;
@@ -435,6 +497,7 @@ let main = null;
 app.connect("activate", () => {
   if (main) { main.win.present(); return; }
   main = new Win(app);
+  if (GLib.getenv("THISTLE_KEEP_VOICE")) voiceTest(main);
   if (GLib.getenv("THISTLE_KEEP_SOAK")) soakTest(main);
   if (GLib.getenv("THISTLE_KEEP_SELFTEST")) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => { try { selfTest(main); } catch (e) { print("SELFTEST FAILED " + e.message + "\n" + e.stack); main.quit(); } return false; });
 });

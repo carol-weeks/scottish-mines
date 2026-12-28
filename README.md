@@ -42,9 +42,17 @@ Your first ten minutes in the castle: dig 4 pine logs. Turn 2 of them into plank
 - L: look around. R: what is near. I: where am I. Page Up, Page Down and Home: look up, down and ahead.
 - E: pack. C: craft. Comma, period and 1 to 9: choose what you hold. F: eat.
 - G: goals. T: hint. H: health. Q: Hamish's question. K: builder's book, in Free Build.
-- Escape: go back, or the game menu. F1: help. F2: voice. F3: sounds. F5: hear it again.
+- Escape: go back, or the game menu. F1: help. F2: voice. F3: sounds. F5: hear it again. Control and S: save.
 
 Every key is also a button on the screen, for phones and for the mouse.
+
+## Sign in and save progress
+
+Make a profile with your name, and a password if you like. The game then saves by itself, and Control and S saves at any time. The tab Sign In and Save Progress has everything in one place. If you start as a guest, you can sign in later and keep your game. Everybody at the same computer or phone has their own game. Nothing is sent anywhere.
+
+## The voices
+
+All voices are natural Piper voices that work without the internet, on Linux, Windows and Android. A Scottish voice, Alba, tells the story. Hamish the ghost piper and the Gatekeeper have a man's voice. In a plain web browser, the voice of your device talks instead. See VOICES.md.
 
 ## Made for everybody
 

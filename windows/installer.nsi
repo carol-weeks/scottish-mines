@@ -5,7 +5,7 @@ Name "Thistle Keep"
 OutFile "${OUT}"
 InstallDir "$LOCALAPPDATA\Programs\Thistle Keep"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor lzma
 !define UKEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\ThistleKeep"
 !define MUI_ICON "${SRC}/resources/app/icon.ico"
 !insertmacro MUI_PAGE_LICENSE "${SRC}/LICENSE-THISTLE-KEEP.txt"

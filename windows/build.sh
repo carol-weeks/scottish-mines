@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Build the Windows version on Linux:
-#   nix-shell -p curl unzip zip nsis librsvg imagemagick python3 --run windows/build.sh
+#   nix-shell -p curl unzip zip nsis librsvg imagemagick python3 gnutar bzip2 --run windows/build.sh
 # Makes windows/build/ThistleKeep-Setup.exe and ThistleKeep-Windows.zip
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,9 +21,15 @@ mv $D/LICENSE $D/LICENSE.electron.txt
 rm -f $D/resources/default_app.asar
 cp ../LICENSE $D/LICENSE-THISTLE-KEEP.txt
 cp -r app $D/resources/app
-cp -rL ../www $D/resources/app/www
+A=$D/resources/app
+cp -rL ../www $A/www
+cp ../VOICES.md $D/VOICES.txt
+../tools/get_voices.sh windows $A
 rsvg-convert -w 256 -h 256 ../data/org.sona.ThistleKeep.svg -o build/icon.png
 magick build/icon.png -define icon:auto-resize=256,64,48,32,16 $D/resources/app/icon.ico
-(cd build && zip -qr9 ThistleKeep-Windows.zip ThistleKeep)
+# Nothing may be missing.
+for f in main.js voices.js icon.ico www/index.html www/app.js www/voice.js www/keep.js www/scene.js voices/narrator/voice.onnx voices/man/voice.onnx voices/espeak-ng-data/en_dict node_modules/sherpa-onnx-win-x64/sherpa-onnx.node; do [ -s "$A/$f" ] || { echo "MISSING: $f"; exit 1; }; done
+(cd build && zip -qr6 ThistleKeep-Windows.zip ThistleKeep) &
 makensis -V2 -DSRC=build/ThistleKeep -DOUT=build/ThistleKeep-Setup.exe -DVERSION=$VERSION -NOCD installer.nsi
+wait $!
 ls -l build

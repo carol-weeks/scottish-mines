@@ -44,6 +44,7 @@ app.whenReady().then(async () => {
         ok(st.cur === 2 && st.page === "world" && canvas, "the game comes back in the moat level"); ok(TK.world(st).z === 26, "in the same place");
         const free = [...document.querySelectorAll(".pads button")].find(b => /^Dig/.test(b.textContent)); free.focus(); free.click(); ok(document.activeElement === free, "buttons keep the focus");
         key("ArrowLeft"); key("Escape"); ok(st.page === "menu", "Escape opens the menu"); key("Escape"); ok(st.page === "world", "and closes it");
+        key("Escape"); btns().find(b => /Save my progress/.test(b.textContent)).click(); ok(/progress is saved, Sam/.test(document.getElementById("status").textContent), "saved from the game menu"); play(st); key("Escape");
         for (const t of ["Records", "Sign In", "Settings", "About", "Play"]) go(t);
         key("Escape"); go(shown.choices.length + ". Main menu"); const r = robot(); r.choose(/^Play level 2/); r.level(2); return "OK " + r.count() + " " + said.length;
       })()`);

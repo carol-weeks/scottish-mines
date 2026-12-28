@@ -11,9 +11,9 @@ function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v &
 const P = load();
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { say("Could not save. The storage for this app may be full.", true); return false; } }
 const READER = !!(native && native.isScreenReaderOn && native.isScreenReaderOn());
-// With a screen reader on, it reads the messages itself, so our own voice starts off.
-const DEFAULTS = { speech: !READER, rate: 1, sounds: true, effectsVolume: 80, big: false, contrast: false, smooth: true, edges: false };
+const DEFAULTS = { speech: true, rate: 1, sounds: true, effectsVolume: 80, big: false, contrast: false, smooth: true, edges: false };
 function fillSettings(s) { s = s || {}; for (const k in DEFAULTS) if (!(k in s)) s[k] = DEFAULTS[k]; for (const k of Object.keys(s)) if (!(k in DEFAULTS)) delete s[k]; return s; }
+let carry = null; // a guest's game, on its way into a profile
 let user = null, signedIn = false, S = fillSettings({}), guestGame = null;
 function storyOf() { const u = user ? P.users[user] : null; if (!u) return guestGame; u.game = TK.fixState(u.game); return u.game; }
 function setStory(st) { const u = user ? P.users[user] : null; if (u) { u.game = st; persist(); } else guestGame = st; }
@@ -24,19 +24,24 @@ async function hashPin(pin, salt) {
 }
 
 // ---- Speech: the host's voice (the device's voice) reads every screen, unless turned off.
-let lastText = "", alt = false;
-function speak(text, urgent) {
-  if (!S.speech || !text) return;
-  if (native && native.speak) native.speak(text, S.rate, !!urgent);
-  else if (window.speechSynthesis) { if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = S.rate; u.lang = "en-US"; speechSynthesis.speak(u); }
+let lastText = "", lastSaid = "", alt = false;
+const PIPER = !!(native && native.make); if (PIPER) TKSpeech.setup(native);
+function speak(parts, urgent) {
+  if (!S.speech || !parts) return;
+  if (PIPER) TKSpeech.say(parts, urgent, S.rate);
+  else if (window.speechSynthesis) { if (urgent) speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(TKSpeech.split(parts).map(x => x.text).join(" ")); u.rate = S.rate; u.lang = "en-GB"; speechSynthesis.speak(u); }
 }
-function say(text, urgent, spoken) {
+// parts: who says what, when more than the storyteller talks. While our voice is on, a screen reader
+// does not read the message line as well, so nobody hears everything twice.
+function say(text, urgent, parts) {
   if (!text) return;
-  lastText = spoken || text; alt = !alt;
+  lastText = text; lastSaid = parts || text; alt = !alt;
+  $("status").setAttribute("aria-live", S.speech ? "off" : "polite"); $("status").setAttribute("role", S.speech ? "presentation" : "status");
   $("status").textContent = text + (alt ? "" : " ");
-  if (spoken) { const was = S.speech; S.speech = true; speak(spoken, urgent); S.speech = was; } else speak(text, urgent);
+  speak(lastSaid, urgent);
 }
-function hush() { if (native && native.stop) native.stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); }
+function saidOf(scr, greet) { return (greet ? [["narrator", greet]] : []).concat(scr.said || [["narrator", scr.text]]); }
+function hush() { if (PIPER) TKSpeech.stop(); else if (window.speechSynthesis) speechSynthesis.cancel(); }
 
 // ---- Sound: every effect is made by the app (48,000 Hz stereo).
 let ac = null; const buffers = {};
@@ -53,7 +58,7 @@ function playSound(name, vol, pan) {
 function applyLooks() { document.body.classList.toggle("contrast", !!S.contrast); document.body.classList.toggle("big", !!S.big); }
 
 // ---- Building pages -----------------------------------------------------------------------
-const TABS = [["story", "Play"], ["journal", "Records"], ["account", "Sign In"], ["settings", "Settings"], ["about", "About"]];
+const TABS = [["story", "Play"], ["journal", "Records"], ["account", "Sign In and Save Progress"], ["settings", "Settings"], ["about", "About"]];
 let backFn = null, pageId = "", keyFn = null, timers = [];
 function clearTimers() { timers.forEach(t => clearTimeout(t)); timers = []; }
 function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
@@ -98,6 +103,11 @@ function signInPage(first) {
   playSound("hello");
   say((first ? "Welcome to " + NAME + "! " : "") + "Who is playing today? Choose your name, make a new profile, or play as a guest.", true);
 }
+function whichGame(n, g) {
+  const old = P.users[n].game, a = btn("Open the saved game: " + old.name + ", level " + old.best, () => storyPage()), b = btn("Keep the game I just played: " + g.name + ", level " + g.best, () => { setStory(g); storyPage("Saved for " + n + "."); });
+  page("which", "Which game?", [p_(n + " already has a saved game. Which one do you want? The other one will be gone if you keep the new one."), a, b], a, () => storyPage(), "account");
+  say(n + " already has a saved game. Open the saved game, or keep the game you just played? If you keep the new one, it replaces the saved one.", true);
+}
 function signIn(n) {
   const u = P.users[n]; if (!u.salt) { useProfile(n); return; }
   const inp = el("input", { type: "password", id: "pw", autocomplete: "current-password" });
@@ -126,7 +136,8 @@ function useProfile(n, fresh) {
   if (n) { const u = P.users[n]; u.settings = fillSettings(u.settings); u.game = TK.fixState(u.game); S = u.settings; P.last = n; persist(); }
   else { S = fillSettings({}); guestGame = null; }
   applyLooks(); playSound("hello");
-  storyPage(n ? (fresh ? "Welcome, " + n + "!" : "Welcome back, " + n + "!") : "Hi, guest! Your game will not be saved. Choose Sign In to make a profile.");
+  if (carry) { const g = carry; carry = null; if (n && !fresh) { if (!P.users[n].game || !P.users[n].game.name) setStory(g); else { whichGame(n, g); return; } } }
+  storyPage(n ? (fresh ? "Welcome, " + n + "!" : "Welcome back, " + n + "!") : "Hi, guest! Your game is not saved yet. Choose Sign In and Save Progress to keep it.");
 }
 
 // ---- Game: every page comes from TK.view(st); the block world has its own page -------------------------
@@ -149,6 +160,13 @@ function act(fn) {
   try { next = fn(); } catch (e) { say("Something went wrong: " + e.message, true); return; }
   setStory(st); showScreen(next);
 }
+// Some choices belong to the app: signing in, and saving.
+function pick(c) { if (c.app === "account") accountPage(); else if (c.app === "save") saveNow(); else act(() => c.go()); }
+function saveNow() {
+  if (!signedIn) return;
+  if (!user) { if (st) setStory(st); accountPage(); return; }
+  if (st) setStory(st); unsaved = 0; const okSaved = persist(); playSound(okSaved ? "badge" : "wrong"); if (okSaved) say("Your progress is saved, " + user + ".", true);
+}
 function showScreen(scr, greet) {
   shown = scr;
   if (scr.world) return worldPage(scr, greet);
@@ -161,19 +179,19 @@ function showScreen(scr, greet) {
     kids.push(el("label", { for: "answer", text: scr.input.label }), inp, btn("Enter", send));
     focus = inp;
   }
-  const bs = scr.choices.map((c, i) => btn((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => act(() => c.go())));
+  const bs = scr.choices.map((c, i) => btn((i < 9 ? (i + 1) + ". " : (i === 9 ? "0. " : "")) + c.label, () => pick(c)));
   kids.push(...bs);
-  kids.push(btn("Hear it again", () => say(scr.text, true), "Key R"));
+  kids.push(btn("Hear it again", () => say(scr.text, true, scr.said), "Key R"));
   page("game", scr.title, kids, focus || bs[0], scr.back ? () => act(scr.back) : () => say(st.page === "hub" ? "This is the main menu. Your game is saved." : "Choose one of the answers.", true), "story");
   keyFn = e => {
     const n = e.key === "0" ? 10 : parseInt(e.key, 10);
-    if (n >= 1 && n <= Math.min(10, scr.choices.length)) { playSound("click", 0.5); act(() => scr.choices[n - 1].go()); return true; }
-    if (e.key === "r" || e.key === "R") { say(scr.text, true); return true; }
+    if (n >= 1 && n <= Math.min(10, scr.choices.length)) { playSound("click", 0.5); pick(scr.choices[n - 1]); return true; }
+    if (e.key === "r" || e.key === "R") { say(scr.text, true, scr.said); return true; }
     return false;
   };
   if (scr.sound) playSound(scr.sound);
   if (/You earned the badge/.test(scr.text)) later(900, () => playSound("badge"));
-  say((greet ? greet + " " : "") + scr.text, true);
+  say((greet ? greet + " " : "") + scr.text, true, saidOf(scr, greet));
 }
 // ---- The block world: a picture to look at, and one key or button for each move.
 const WORLD_KEYS = [["forward", "Walk forward", "Up arrow or W"], ["back", "Walk back", "Down arrow or S"], ["left", "Turn left", "Left arrow"], ["right", "Turn right", "Right arrow"], ["dig", "Dig, or shoo", "X"], ["place", "Put down", "P"], ["use", "Use, open or talk", "Enter"], ["jump", "Climb or jump", "Space"],
@@ -243,16 +261,16 @@ function accountPage() {
   let text;
   if (user) {
     const g = storyOf();
-    text = "You are signed in as " + user + ". Your game saves by itself after every choice." + (g && g.name ? " Your builder is " + g.name + "." : "");
-    items.push(p_(text), btn("Save my game now", () => { const okSaved = persist(); playSound(okSaved ? "badge" : "wrong"); if (okSaved) say("Saved! Your game is safe.", true); }), btn("Change my password", () => passwordPage()), btn("Switch profile", () => signInPage()), btn("Make a new profile", () => newProfilePage()));
+    persist(); text = "You are signed in as " + user + ", and your progress is saved. Your game also saves by itself while you play. Control and S saves at any time." + (g && g.name ? " Your builder is " + g.name + "." : "");
+    items.push(p_(text), btn("Save my progress now", () => saveNow()), btn("Change my password", () => passwordPage()), btn("Switch profile", () => signInPage()), btn("Make a new profile", () => newProfilePage()));
     if (g && g.name) items.push(btn("Start over with a new builder", () => confirmNew()));
   } else {
-    text = "You are a guest, so your game is not saved yet. Make a profile to keep it.";
-    items.push(p_(text), btn("Make a profile and keep my game", () => newProfilePage(true)), btn("Sign in as someone else", () => signInPage()));
+    text = "You are a guest, so your game is not saved yet. Sign in, or make a profile, and you keep this game.";
+    items.push(p_(text), btn("Make a profile and keep my game", () => newProfilePage(true)), btn("Sign in to a profile I already have", () => { carry = guestGame && guestGame.name ? guestGame : null; signInPage(); }));
   }
   items.push(p_("Your game is kept on this device only, in this app's own storage. Nothing is sent anywhere."));
-  page("account", "Sign In", items, items[1], () => storyPage(), "account");
-  say("Sign In. " + text, true);
+  page("account", "Sign In and Save Progress", items, items[1], () => storyPage(), "account");
+  say("Sign In and Save Progress. " + text, true);
 }
 function passwordPage() {
   const u = P.users[user], old = el("input", { type: "password", id: "op" }), pw = el("input", { type: "password", id: "np" }), pw2 = el("input", { type: "password", id: "np2" });
@@ -268,7 +286,7 @@ function passwordPage() {
 function settingsPage() {
   const check = (key, label, after) => { const c = el("input", { type: "checkbox", id: "s_" + key }); c.checked = !!S[key]; c.addEventListener("change", () => { S[key] = c.checked; persist(); if (after) after(); playSound("click"); }); return el("label", {}, [c, document.createTextNode(" " + label)]); };
   const range = (key, label, lo, hi, step) => { const r = el("input", { type: "range", id: "s_" + key, min: lo, max: hi, step: step }); r.value = S[key]; r.addEventListener("change", () => { S[key] = parseFloat(r.value); persist(); }); return el("label", {}, [document.createTextNode(label + " "), r]); };
-  const first = check("speech", "Voice (reads every page and every move; turn it off if your screen reader does that)");
+  const first = check("speech", "Voice (reads every page and every move)");
   page("settings", "Settings", [first, range("rate", "Voice speed", 0.5, 2.5, 0.1), check("sounds", "Sound effects"), range("effectsVolume", "Effects volume", 0, 100, 5),
     check("big", "Large text", applyLooks), check("contrast", "High contrast", applyLooks), check("edges", "Black lines around the blocks"), check("smooth", "Smooth movement in the picture"), p_(user ? "Settings are saved for " + user + "." : "You are a guest: settings are not saved."), btn("Help", () => helpPage(() => settingsPage()))], first.querySelector("input"), () => storyPage(), "settings");
   say("Settings. Voice, sounds and looks.", true);
@@ -284,7 +302,8 @@ document.addEventListener("keydown", e => {
   if (e.key === "F1") { e.preventDefault(); if (pageId !== "help") helpPage(signedIn ? () => storyPage() : () => signInPage()); return; }
   if (e.key === "F2") { e.preventDefault(); S.speech = !S.speech; persist(); if (!S.speech) hush(); else say("Voice on.", true); return; }
   if (e.key === "F3") { e.preventDefault(); S.sounds = !S.sounds; persist(); say(S.sounds ? "Sound effects on." : "Sound effects off.", true); return; }
-  if (e.key === "F5" && lastText) { e.preventDefault(); say(lastText, true); return; }
+  if (e.key === "F5" && lastText) { e.preventDefault(); say(lastText, true, lastSaid); return; }
+  if (e.ctrlKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); saveNow(); return; }
   const typing = e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName);
   if (keyFn && !typing && !e.ctrlKey && !e.altKey && !e.metaKey && keyFn(e)) { e.preventDefault(); return; }
   if (native && e.ctrlKey && /^[1-5]$/.test(e.key) && signedIn) { e.preventDefault(); openTab(TABS[parseInt(e.key, 10) - 1][0]); }

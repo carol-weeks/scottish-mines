@@ -32,7 +32,7 @@ if [ -f "$HERE/../www/keep.js" ]; then
 else
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/thistle-keep-build.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT
-  say "Downloading Thistle Keep from GitHub (less than 1 MB; it makes its own sounds)."
+  say "Downloading Thistle Keep from GitHub (it makes its own sounds)."
   curl -fsSL --retry 3 "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar xz -C "$WORK"
   SRC=$(echo "$WORK"/*/); SRC=${SRC%/}
 fi
@@ -64,15 +64,24 @@ if [ ${#missing[@]} -gt 0 ]; then
   say "On Arch: sudo pacman -S gjs gtk3 gst-plugins-good python espeak-ng speech-dispatcher"
   die "install them, then run this script again."
 fi
-command -v espeak-ng >/dev/null || command -v spd-say >/dev/null || say "Note: no speech found. Install espeak-ng or speech-dispatcher to hear the app talk."
+command -v espeak-ng >/dev/null || python3 -c "import piper" 2>/dev/null || say "Note: no speech found. Install Piper or espeak-ng to hear the app talk."
 
 D=$DATA/thistle-keep-program
 say "Installing into $D."
 rm -rf "$D.new"
 mkdir -p "$D.new/www" "$D.new/linux" "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
-cp "$SRC"/www/sounds.js "$SRC"/www/trivia.js "$SRC"/www/world.js "$SRC"/www/keep.js "$SRC"/www/scene.js "$D.new/www/"
-cp "$SRC"/linux/main.js "$SRC"/linux/makesounds.js "$SRC"/linux/speak_helper.py "$SRC"/linux/app_voices.py "$D.new/linux/"
-cp "$SRC/LICENSE" "$D.new/"
+cp "$SRC"/www/sounds.js "$SRC"/www/voice.js "$SRC"/www/trivia.js "$SRC"/www/world.js "$SRC"/www/keep.js "$SRC"/www/scene.js "$D.new/www/"
+cp "$SRC"/linux/main.js "$SRC"/linux/makesounds.js "$SRC"/linux/voice_helper.py "$D.new/linux/"
+cp "$SRC/LICENSE" "$SRC/VOICES.md" "$D.new/"
+if python3 -c 'import piper' 2>/dev/null; then
+  say "Getting the two Piper voices (126 MB)."
+  mkdir -p "$D.new/voices"; V=https://huggingface.co/rhasspy/piper-voices/resolve/main/en/en_GB
+  for v in narrator:alba man:northern_english_male; do n=${v%%:*}; p=${v#*:}; for e in onnx onnx.json; do curl -fsSL --retry 3 -o "$D.new/voices/$n.$e" "$V/$p/medium/en_GB-$p-medium.$e"; done; done
+  chmod +x "$D.new/linux/voice_helper.py"
+  printf 'helper=%s\nnarrator=%s\nman=%s\n' "$D/linux/voice_helper.py" "$D/voices/narrator.onnx" "$D/voices/man.onnx" > "$D.new/linux/natural_voices.cfg"
+else
+  say "Note: Piper is not installed, so eSpeak talks. For the natural voices, install Piper (pip install piper-tts) and run this script again."
+fi
 rm -rf "$D"; mv "$D.new" "$D"
 cat > "$BIN/$APP" <<SH
 #!/bin/sh
