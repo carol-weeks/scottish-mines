@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep: makes the sound effects as 24-bit, 48,000 Hz
+// Scottish Mines: makes the sound effects as 24-bit, 48,000 Hz
 // stereo WAV files, in the background, so the app never has to wait.
 // Usage: gjs makesounds.js <sound folder> <www folder>
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).

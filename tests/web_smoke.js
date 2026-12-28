@@ -14,7 +14,7 @@ const HELPERS = ROBOT + `
   const key = k => (document.activeElement && document.activeElement !== document.body ? document.activeElement : document).dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
   const ok = (c, m) => { if (!c) throw new Error(m); };
   const said = []; window.speechSynthesis.speak = u => said.push(u.text); window.speechSynthesis.cancel = () => {};
-  const saved = () => JSON.parse(localStorage.getItem("thistlekeep"));
+  const saved = () => JSON.parse(localStorage.getItem("scottishmines"));
   const keyFor = {}; for (const k in KEYMAP) if (!keyFor[KEYMAP[k]]) keyFor[KEYMAP[k]] = k;
   let last = null; if (!window.realKey) { window.realKey = TK.worldKey; TK.worldKey = (s, k) => (window.lastOut = window.realKey(s, k)); }
   const robot = () => makeRobot(TK, TKW, TK_TRIVIA, st, { key: k => { window.lastOut = null; key(k === "menu" ? "Escape" : keyFor[k]); ok(window.lastOut, "key " + k + " works"); return window.lastOut; },

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep for phones (Android), Windows and web browsers (iPhone too).
+// Scottish Mines for phones (Android), Windows and web browsers (iPhone too).
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // The game and sounds are the same files the Linux app uses.
 "use strict";
 const NAME = TK.APP_NAME;
 const $ = id => document.getElementById(id);
 const native = window.AppNative || null;
-const KEY = "thistlekeep";
+const KEY = "scottishmines";
 function load() { try { const v = JSON.parse(localStorage.getItem(KEY)); if (v && v.users) return v; } catch (e) { /* none yet */ } return { last: null, users: {} }; }
 const P = load();
 function persist() { try { localStorage.setItem(KEY, JSON.stringify(P)); return true; } catch (e) { say("Could not save. The storage for this app may be full.", true); return false; } }

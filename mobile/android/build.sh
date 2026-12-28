@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Build Thistle Keep for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
-# Makes build/ThistleKeep.apk, signed with release.keystore.
+# Build Scottish Mines for Android: cd mobile/android && nix-shell sdk.nix --run ./build.sh
+# Makes build/ScottishMines.apk, signed with release.keystore.
 # Keep release.keystore and its password file safe (they are not in git):
 # phones only accept updates signed with the same key.
 set -euo pipefail
@@ -36,10 +36,10 @@ if [ ! -f release.keystore ]; then
   (umask 077; echo "$PASS" > release.keystore.password)
   keytool -genkeypair -keystore release.keystore -storepass:file release.keystore.password -keypass:file release.keystore.password \
     -alias thistlekeep -keyalg RSA -keysize 3072 -validity 10000 \
-    -dname "CN=Thistle Keep" >/dev/null 2>&1
+    -dname "CN=Scottish Mines" >/dev/null 2>&1
   chmod 600 release.keystore
 fi
 "$BT/apksigner" sign --ks release.keystore --ks-key-alias thistlekeep \
-  --ks-pass file:release.keystore.password --out build/ThistleKeep.apk build/aligned.apk
-"$BT/apksigner" verify build/ThistleKeep.apk
-ls -l build/ThistleKeep.apk
+  --ks-pass file:release.keystore.password --out build/ScottishMines.apk build/aligned.apk
+"$BT/apksigner" verify build/ScottishMines.apk
+ls -l build/ScottishMines.apk

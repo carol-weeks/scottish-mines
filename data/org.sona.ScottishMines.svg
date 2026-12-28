@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<title>Thistle Keep: a block castle with a purple thistle</title>
+<title>Scottish Mines: a block castle with a purple thistle</title>
 <rect width="256" height="256" rx="44" fill="#7fb8e0"/><path d="M0 190h256v22a44 44 0 0 1-44 44H44a44 44 0 0 1-44-44z" fill="#5c9e3e"/><rect y="212" width="256" height="8" fill="#80603c"/>
 <g fill="#a8a092"><path d="M36 76h16v14h14V76h16v14h12v110H36z"/><path d="M162 76h16v14h14V76h16v14h12v110h-58z"/><path d="M94 112h14v12h14v-12h14v12h14v-12h12v88H94z"/></g>
 <g fill="#7d766a"><path d="M36 112h58v5H36zM36 146h58v5H36zM36 180h58v5H36zM162 112h58v5h-58zM162 146h58v5h-58zM162 180h58v5h-58zM62 90h5v22h-5zM48 117h5v29h-5zM76 151h5v29h-5zM188 90h5v22h-5zM204 117h5v29h-5zM176 151h5v29h-5z"/></g>

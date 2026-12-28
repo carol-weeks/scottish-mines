@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep: the picture. Turns the block world into a list of flat shapes, back to front,
+// Scottish Mines: the picture. Turns the block world into a list of flat shapes, back to front,
 // that both the Linux app (cairo) and the web page (canvas) can paint.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";

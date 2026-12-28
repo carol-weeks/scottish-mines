@@ -1,17 +1,17 @@
-# Thistle Keep
+# Scottish Mines
 
 A block-building adventure in a Scottish castle, for blind and sighted players.
 
 Dig, gather, craft and build with blocks. Shear sheep, milk Highland cows, bake bannocks, tickle bogles, feed a shy loch monster, and answer questions to open the castle gates. Ten levels lead from the green glen to the Crown Chamber. After that, or before it, Free Build gives you every block for free.
 
-Thistle Keep is an original game. It is not made by, or connected with, the makers of any other block game.
+Scottish Mines is an original game. It is not made by, or connected with, the makers of any other block game.
 
 ## How to get it
 
-- Linux: `curl -fsSL https://raw.githubusercontent.com/sona-groop/thistle-keep/main/scripts/build-linux.sh | bash`
-- Windows: ThistleKeep-Setup.exe on the release page.
-- Android: ThistleKeep.apk on the release page.
-- Any web browser, iPhone too: https://sona-groop.github.io/thistle-keep/
+- Linux: `curl -fsSL https://raw.githubusercontent.com/sona-groop/scottish-mines/main/scripts/build-linux.sh | bash`
+- Windows: ScottishMines-Setup.exe on the release page.
+- Android: ScottishMines.apk on the release page.
+- Any web browser, iPhone too: https://sona-groop.github.io/scottish-mines/
 
 ## Tutorial
 

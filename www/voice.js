@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep: the voices on Windows and Android. The app around this page makes each sentence with
+// Scottish Mines: the voices on Windows and Android. The app around this page makes each sentence with
 // Piper voices (AppNative.make), and they are played here one after another. In a plain web browser,
 // the voice of the device talks instead. TKSpeech.split is also used by the Linux app.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).

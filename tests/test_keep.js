@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Tests for Thistle Keep: node tests/test_keep.js [number of whole games]
+// Tests for Scottish Mines: node tests/test_keep.js [number of whole games]
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";
 const fs = require("fs"), path = require("path"), assert = require("assert"), www = path.join(__dirname, "..", "www");

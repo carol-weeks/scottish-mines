@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Thistle Keep: the voices on Linux.
+# Scottish Mines: the voices on Linux.
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
 #
 # Piper voices, on this computer, no internet: Alba (Scottish) tells the story, and a

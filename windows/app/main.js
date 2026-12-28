@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep for Windows: shows the screens in www in a window that NVDA, JAWS
+// Scottish Mines for Windows: shows the screens in www in a window that NVDA, JAWS
 // and Narrator can read. voices.js makes the voices, in a process of its own, so that
 // the window never has to wait. It never uses the internet.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
@@ -14,7 +14,7 @@ app.on("second-instance", () => { if (win) { if (win.isMinimized()) win.restore(
 function answer(m) { waiting.delete(m.id); if (win && !win.isDestroyed()) win.webContents.send("voice", m.id, m.wav || null, m.ms || 0); }
 function startVoices() {
   starts++;
-  voices = utilityProcess.fork(path.join(__dirname, "voices.js"), [], { cwd: path.join(__dirname, "voices"), serviceName: "Thistle Keep voices", stdio: "ignore" });
+  voices = utilityProcess.fork(path.join(__dirname, "voices.js"), [], { cwd: path.join(__dirname, "voices"), serviceName: "Scottish Mines voices", stdio: "ignore" });
   voices.on("message", answer);
   voices.on("exit", () => {
     voices = null; if (!win || win.isDestroyed()) return;
@@ -34,7 +34,7 @@ app.whenReady().then(() => {
     { label: "&View", submenu: [{ role: "zoomIn" }, { role: "zoomOut" }, { role: "resetZoom" }, { role: "togglefullscreen" }] }
   ]));
   startVoices();
-  win = new BrowserWindow({ width: 1000, height: 780, title: "Thistle Keep", icon: path.join(__dirname, "icon.ico"),
+  win = new BrowserWindow({ width: 1000, height: 780, title: "Scottish Mines", icon: path.join(__dirname, "icon.ico"),
     webPreferences: { preload: path.join(__dirname, "preload.js"), sandbox: true, contextIsolation: true, nodeIntegration: false, backgroundThrottling: false } });
   win.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   win.webContents.on("will-navigate", e => e.preventDefault());

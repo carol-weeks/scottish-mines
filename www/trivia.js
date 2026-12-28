@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep: the questions. Copyright (C) 2026 Carol and Josh (jhdrummer3).
+// Scottish Mines: the questions. Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // Each one: [difficulty 1 to 3, question, right answer, wrong, wrong, a fact to remember].
 "use strict";
 var TK_TRIVIA = {

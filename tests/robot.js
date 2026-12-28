@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// A robot that plays Thistle Keep with the same keys and choices a person has.
+// A robot that plays Scottish Mines with the same keys and choices a person has.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 "use strict";
 function makeRobot(TK, TKW, TK_TRIVIA, st, opts) {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Thistle Keep for Linux: GTK 3, run with GJS.
+// Scottish Mines for Linux: GTK 3, run with GJS.
 // Copyright (C) 2026 Carol and Josh (jhdrummer3).
 // The game and sounds are shared with the phone, Windows and web app (in ../www).
 imports.gi.versions.Gtk = "3.0";
@@ -10,11 +10,11 @@ const System = imports.system;
 let Gst = null;
 try { imports.gi.versions.Gst = "1.0"; Gst = imports.gi.Gst; Gst.init(null); } catch (e) { Gst = null; }
 
-const APP_ID = "org.sona.ThistleKeep";
+const APP_ID = "org.sona.ScottishMines";
 const HERE = GLib.path_get_dirname(System.programPath || System.programInvocationName);
-const WWW = GLib.getenv("THISTLE_KEEP_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
-const FAKE_SINK = !!GLib.getenv("THISTLE_KEEP_FAKE_SINK");   // tests: sounds are played, but not to the speakers
-const SILENT = !!GLib.getenv("THISTLE_KEEP_SILENT");   // tests: no speech, no sound
+const WWW = GLib.getenv("SCOTTISH_MINES_WWW") || GLib.build_filenamev([HERE, "..", "www"]);
+const FAKE_SINK = !!GLib.getenv("SCOTTISH_MINES_FAKE_SINK");   // tests: sounds are played, but not to the speakers
+const SILENT = !!GLib.getenv("SCOTTISH_MINES_SILENT");   // tests: no speech, no sound
 function readText(path) { const [, bytes] = GLib.file_get_contents(path); return new TextDecoder().decode(bytes); }
 const FILES = ["sounds.js", "voice.js", "trivia.js", "world.js", "keep.js", "scene.js"];
 const NS = (0, eval)(FILES.map(f => readText(GLib.build_filenamev([WWW, f]))).join("\n;\n") +
@@ -23,7 +23,7 @@ const TK = NS.TK, TKS = NS.TKS;
 const NAME = TK.APP_NAME;
 
 // ---- Settings and profiles ---------------------------------------------------------------
-const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "thistle-keep"]);
+const CONFIG_DIR = GLib.build_filenamev([GLib.get_user_config_dir(), "scottish-mines"]);
 const PROFILES = GLib.build_filenamev([CONFIG_DIR, "profiles.json"]);
 const DEFAULTS = { speech: true, speakMenus: null, rate: 175, sounds: true, effectsVolume: 80, large: false, contrast: false, smooth: true, edges: false };
 function loadStore() { try { const st = JSON.parse(readText(PROFILES)); st.users = st.users || {}; return st; } catch (e) { return { last: null, users: {} }; } }
@@ -51,7 +51,7 @@ class Speaker {
     this.id = 0; this.queue = []; this.now = null; this.said = []; this.failed = 0; this.kind = "";
     if ((SILENT && !FAKE_SINK) || !Gst) return;
     try {
-      this.dir = GLib.dir_make_tmp("thistle-keep-XXXXXX");
+      this.dir = GLib.dir_make_tmp("scottish-mines-XXXXXX");
       let argv = ["python3", GLib.build_filenamev([HERE, "voice_helper.py"]), this.dir];
       try { const c = {}; readText(GLib.build_filenamev([HERE, "natural_voices.cfg"])).split("\n").forEach(l => { const i = l.indexOf("="); if (i > 0) c[l.slice(0, i)] = l.slice(i + 1); }); if (c.helper) argv = [c.helper, this.dir, c.narrator, c.man]; } catch (e) { /* no Piper here: eSpeak talks */ }
       this.proc = Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDIN_PIPE | Gio.SubprocessFlags.STDOUT_PIPE);
@@ -83,7 +83,7 @@ class Speaker {
 class Audio {
   constructor(settings) {
     this.settings = settings; this.players = []; this.count = this.ended = this.failed = 0;
-    this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "thistle-keep", "sounds-" + NS.VERSION]);
+    this.dir = GLib.build_filenamev([GLib.get_user_cache_dir(), "scottish-mines", "sounds-" + NS.VERSION]);
     this.ok = Gst !== null && Gst.ElementFactory.find("playbin") !== null && (!SILENT || FAKE_SINK);
     if (this.ok) { try { this.maker = Gio.Subprocess.new(["gjs", GLib.build_filenamev([HERE, "makesounds.js"]), this.dir, WWW], Gio.SubprocessFlags.NONE); } catch (e) { this.maker = null; } }
   }
@@ -439,11 +439,11 @@ class Win {
   }
   quit() { this.gone = true; this.clearTimers(); this.leaveWorld(); this.audio.stopAll(); this.speaker.close(); this.persist(); this.win.destroy(); }
 }
-function logError(e) { try { printerr("Thistle Keep: " + e.message + "\n" + e.stack); } catch (x) { /* nothing */ } }
+function logError(e) { try { printerr("Scottish Mines: " + e.message + "\n" + e.stack); } catch (x) { /* nothing */ } }
 // A check for tests: play the game with the keys on a hidden screen, then quit.
 function selfTest(w) {
   const check = (c, m) => { if (!c) throw new Error("self test: " + m); };
-  const makeRobot = (0, eval)(readText(GLib.build_filenamev([GLib.getenv("THISTLE_KEEP_TESTS"), "robot.js"])) + "\n;makeRobot");
+  const makeRobot = (0, eval)(readText(GLib.build_filenamev([GLib.getenv("SCOTTISH_MINES_TESTS"), "robot.js"])) + "\n;makeRobot");
   w.store.users.Sam = { salt: "s1", hash: hashPin("pw", "s1"), settings: fillSettings({}), game: null };
   w.useProfile("Sam");
   for (const t of TABS) w.openTab(t[0]);
@@ -455,7 +455,7 @@ function selfTest(w) {
   // The robot uses the real window: keys go through the key handler, choices through the buttons.
   let last = null, t = 0, frames = 0; const doIt = w.worldDo.bind(w); w.worldDo = k => (last = doIt(k));
   const r = makeRobot(TK, NS.TKW, NS.TK_TRIVIA, w.st, {
-    key: k => { last = null; check(k === "menu" ? w.onKeyName("Escape") : w.keyFn(keyFor[k]), "key " + k + " works"); if (w.area && frames < 40) { const t0 = GLib.get_monotonic_time(), Cairo = imports.cairo, sf = new Cairo.ImageSurface(Cairo.Format.ARGB32, 900, 430), cr = new Cairo.Context(sf); const a = { get_allocated_width: () => 900, get_allocated_height: () => 430 }; w.camShow = null; w.paint(a, cr); if (frames === 30 && GLib.getenv("THISTLE_KEEP_SHOT")) sf.writeToPNG(GLib.getenv("THISTLE_KEEP_SHOT")); cr.$dispose(); t += GLib.get_monotonic_time() - t0; frames++; } return last; },
+    key: k => { last = null; check(k === "menu" ? w.onKeyName("Escape") : w.keyFn(keyFor[k]), "key " + k + " works"); if (w.area && frames < 40) { const t0 = GLib.get_monotonic_time(), Cairo = imports.cairo, sf = new Cairo.ImageSurface(Cairo.Format.ARGB32, 900, 430), cr = new Cairo.Context(sf); const a = { get_allocated_width: () => 900, get_allocated_height: () => 430 }; w.camShow = null; w.paint(a, cr); if (frames === 30 && GLib.getenv("SCOTTISH_MINES_SHOT")) sf.writeToPNG(GLib.getenv("SCOTTISH_MINES_SHOT")); cr.$dispose(); t += GLib.get_monotonic_time() - t0; frames++; } return last; },
     choose: i => { if (i < 10) check(w.keyFn(i === 9 ? "0" : String(i + 1)), "choice by number key"); else w.act(() => w.shown.choices[i].go()); }, back: () => check(w.onKeyName("Escape"), "Escape goes back") });
   r.choose(/Yes, start/); check(w.win.get_focus() === w.area, "the world has focus"); r.tutorial(); r.choose(/Go to level 1/); r.level(1);
   check(w.st.dog && w.st.best === 2, "level 1 is won"); r.choose(/^Go on to level/); r.choose(/Begin/); w.keyFn("Up");
@@ -497,8 +497,8 @@ let main = null;
 app.connect("activate", () => {
   if (main) { main.win.present(); return; }
   main = new Win(app);
-  if (GLib.getenv("THISTLE_KEEP_VOICE")) voiceTest(main);
-  if (GLib.getenv("THISTLE_KEEP_SOAK")) soakTest(main);
-  if (GLib.getenv("THISTLE_KEEP_SELFTEST")) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => { try { selfTest(main); } catch (e) { print("SELFTEST FAILED " + e.message + "\n" + e.stack); main.quit(); } return false; });
+  if (GLib.getenv("SCOTTISH_MINES_VOICE")) voiceTest(main);
+  if (GLib.getenv("SCOTTISH_MINES_SOAK")) soakTest(main);
+  if (GLib.getenv("SCOTTISH_MINES_SELFTEST")) GLib.timeout_add(GLib.PRIORITY_DEFAULT, 500, () => { try { selfTest(main); } catch (e) { print("SELFTEST FAILED " + e.message + "\n" + e.stack); main.quit(); } return false; });
 });
 app.run([System.programInvocationName].concat(ARGV));

@@ -1,19 +1,19 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Thistle Keep for Linux: build and install it for your user. No root needed.
+# Scottish Mines for Linux: build and install it for your user. No root needed.
 # Copyright (C) 2026 Carol and Josh (jhdrummer3).
 #
 # From a copy of the source:   bash scripts/build-linux.sh
 # Or download and install the newest version in one step:
-#   curl -fsSL https://raw.githubusercontent.com/sona-groop/thistle-keep/main/scripts/build-linux.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/sona-groop/scottish-mines/main/scripts/build-linux.sh | bash
 #
 # With Nix (Sona, NixOS) it builds with Nix and adds it to your Nix profile.
 # Elsewhere it needs GJS with GTK 3 and GStreamer, and copies the app into
-# ~/.local/share/thistle-keep-program. Your saved games are not touched.
+# ~/.local/share/scottish-mines-program. Your saved games are not touched.
 set -euo pipefail
 
-REPO=sona-groop/thistle-keep
-APP=thistle-keep
+REPO=sona-groop/scottish-mines
+APP=scottish-mines
 DATA=${XDG_DATA_HOME:-$HOME/.local/share}
 BIN=$HOME/.local/bin
 say() { printf '%s\n' "$*"; }
@@ -21,7 +21,7 @@ die() { say "Error: $*" >&2; exit 1; }
 
 case "$(uname -s)" in
   Linux) ;;
-  *) die "this script is for Linux. Windows has ThistleKeep-Setup.exe on the GitHub release page, and any web browser can open https://sona-groop.github.io/thistle-keep/" ;;
+  *) die "this script is for Linux. Windows has ScottishMines-Setup.exe on the GitHub release page, and any web browser can open https://sona-groop.github.io/scottish-mines/" ;;
 esac
 
 # Run from a copy of the source? Then build that copy; else download it.
@@ -30,14 +30,14 @@ WORK=""
 if [ -f "$HERE/../www/keep.js" ]; then
   SRC=$(cd "$HERE/.." && pwd)
 else
-  WORK=$(mktemp -d "${TMPDIR:-/tmp}/thistle-keep-build.XXXXXX")
+  WORK=$(mktemp -d "${TMPDIR:-/tmp}/scottish-mines-build.XXXXXX")
   trap 'rm -rf "$WORK"' EXIT
-  say "Downloading Thistle Keep from GitHub (it makes its own sounds)."
+  say "Downloading Scottish Mines from GitHub (it makes its own sounds)."
   curl -fsSL --retry 3 "https://github.com/$REPO/archive/refs/heads/main.tar.gz" | tar xz -C "$WORK"
   SRC=$(echo "$WORK"/*/); SRC=${SRC%/}
 fi
 
-if command -v nix-build >/dev/null && [ -z "${THISTLE_KEEP_NO_NIX:-}" ]; then
+if command -v nix-build >/dev/null && [ -z "${SCOTTISH_MINES_NO_NIX:-}" ]; then
   say "Nix found. Building with Nix."
   OUT=$(nix-build -Q "$SRC" --no-out-link)
   NIX="nix --extra-experimental-features nix-command"
@@ -47,7 +47,7 @@ if command -v nix-build >/dev/null && [ -z "${THISTLE_KEEP_NO_NIX:-}" ]; then
   else
     nix-env -i "$OUT" >/dev/null
   fi
-  say "Installed. Open Thistle Keep from the Games menu, or run: $APP"
+  say "Installed. Open Scottish Mines from the Games menu, or run: $APP"
   exit 0
 fi
 
@@ -66,7 +66,7 @@ if [ ${#missing[@]} -gt 0 ]; then
 fi
 command -v espeak-ng >/dev/null || python3 -c "import piper" 2>/dev/null || say "Note: no speech found. Install Piper or espeak-ng to hear the app talk."
 
-D=$DATA/thistle-keep-program
+D=$DATA/scottish-mines-program
 say "Installing into $D."
 rm -rf "$D.new"
 mkdir -p "$D.new/www" "$D.new/linux" "$BIN" "$DATA/applications" "$DATA/icons/hicolor/scalable/apps"
@@ -88,8 +88,8 @@ cat > "$BIN/$APP" <<SH
 exec gjs "$D/linux/main.js" "\$@"
 SH
 chmod +x "$BIN/$APP"
-cp "$SRC/data/org.sona.ThistleKeep.svg" "$DATA/icons/hicolor/scalable/apps/"
-sed "s|^Exec=.*|Exec=$BIN/$APP|" "$SRC/data/org.sona.ThistleKeep.desktop" > "$DATA/applications/org.sona.ThistleKeep.desktop"
+cp "$SRC/data/org.sona.ScottishMines.svg" "$DATA/icons/hicolor/scalable/apps/"
+sed "s|^Exec=.*|Exec=$BIN/$APP|" "$SRC/data/org.sona.ScottishMines.desktop" > "$DATA/applications/org.sona.ScottishMines.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" 2>/dev/null || true
-say "Installed. Open Thistle Keep from the Games menu, or run: $BIN/$APP"
+say "Installed. Open Scottish Mines from the Games menu, or run: $BIN/$APP"
 case ":$PATH:" in *":$BIN:"*) ;; *) say "Note: $BIN is not on your PATH, so use the full path above or the menu." ;; esac
