@@ -45,7 +45,7 @@ app.whenReady().then(async () => {
         const free = [...document.querySelectorAll(".pads button")].find(b => /^Dig/.test(b.textContent)); free.focus(); free.click(); ok(document.activeElement === free, "buttons keep the focus");
         key("ArrowLeft"); key("Escape"); ok(st.page === "menu", "Escape opens the menu"); key("Escape"); ok(st.page === "world", "and closes it");
         key("Escape"); btns().find(b => /Save my progress/.test(b.textContent)).click(); ok(/progress is saved, Sam/.test(document.getElementById("status").textContent), "saved from the game menu"); play(st); key("Escape");
-        for (const t of ["Records", "Sign In", "Settings", "About", "Play"]) go(t);
+        for (const t of ["Records", "Sign In", "Settings", "About", "Play"]) go(t); openTab("settings"); go("Voice cues"); ok(st.cues === 2 && /Voice cues.*all/.test(document.activeElement.textContent), "voice cues change, and keep the focus"); go("Play"); key("o"); ok(/Next goal/.test(document.getElementById("status").textContent), "key O");
         key("Escape"); go(shown.choices.length + ". Main menu"); const r = robot(); r.choose(/^Play level 2/); r.level(2); return "OK " + r.count() + " " + said.length;
       })()`);
     for (const [n, js] of [["level3", ""], ["hall", "4"], ["loch", "7"], ["dungeon", "6"], ["crown", "10"], ["free", "99"]]) {

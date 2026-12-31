@@ -13,7 +13,7 @@ let
   manConfig = fetchurl { url = "${voices}/northern_english_male/medium/en_GB-northern_english_male-medium.onnx.json"; hash = "sha256-AVnUgWCSOOR+MRFEltAEuG17SdH5WoGt+25f91jZkBM="; };
 in stdenv.mkDerivation {
   pname = "scottish-mines";
-  version = "1.1.1";
+  version = "1.2.0";
   src = lib.cleanSource ./.;
   nativeBuildInputs = [ wrapGAppsHook3 gobject-introspection nodejs ];
   buildInputs = [ gjs gtk3 at-spi2-core gsettings-desktop-schemas gst_all_1.gstreamer gst_all_1.gst-plugins-base gst_all_1.gst-plugins-good ];

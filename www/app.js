@@ -196,10 +196,10 @@ function showScreen(scr, greet) {
 // ---- The block world: a picture to look at, and one key or button for each move.
 const WORLD_KEYS = [["forward", "Walk forward", "Up arrow or W"], ["back", "Walk back", "Down arrow or S"], ["left", "Turn left", "Left arrow"], ["right", "Turn right", "Right arrow"], ["dig", "Dig, or shoo", "X"], ["place", "Put down", "P"], ["use", "Use, open or talk", "Enter"], ["jump", "Climb or jump", "Space"],
   ["find", "Finder", "N"], ["journey", "Walk to target", "J"], ["beacon", "Where is my target", "B"], ["look", "Look around", "L"], ["scan", "What is near", "R"], ["where", "Where am I", "I"], ["pack", "My pack", "E"], ["craft", "Craft", "C"], ["prev", "Hold previous", "Comma"], ["next", "Hold next", "Period"],
-  ["goals", "Goals", "G"], ["hint", "Hint", "T"], ["health", "Health and food", "H"], ["eat", "Eat", "F"], ["question", "Hamish's question", "Q"], ["sideleft", "Step left", "A"], ["sideright", "Step right", "D"], ["lookup", "Look up", "Page Up"], ["lookdown", "Look down", "Page Down"], ["looklevel", "Look ahead", "Home"], ["down", "Climb down", "Z"], ["menu", "Game menu", "Escape"]];
+  ["goals", "Goals", "G"], ["hint", "Hint", "T"], ["cue", "What can I do here", "O"], ["health", "Health and food", "H"], ["eat", "Eat", "F"], ["question", "Hamish's question", "Q"], ["sideleft", "Step left", "A"], ["sideright", "Step right", "D"], ["lookup", "Look up", "Page Up"], ["lookdown", "Look down", "Page Down"], ["looklevel", "Look ahead", "Home"], ["down", "Climb down", "Z"], ["menu", "Game menu", "Escape"]];
 const FREE_KEYS = [["builder", "Builder's book", "K"], ["fly", "Fly", "V"]];
 const KEYMAP = { ArrowUp: "forward", w: "forward", ArrowDown: "back", s: "back", ArrowLeft: "left", ArrowRight: "right", a: "sideleft", d: "sideright", x: "dig", p: "place", Enter: "use", " ": "jump", z: "down", v: "fly", n: "find", j: "journey", b: "beacon", l: "look", r: "scan", i: "where",
-  PageUp: "lookup", PageDown: "lookdown", Home: "looklevel", e: "pack", c: "craft", ",": "prev", ".": "next", g: "goals", t: "hint", h: "health", f: "eat", q: "question", k: "builder" };
+  PageUp: "lookup", PageDown: "lookdown", Home: "looklevel", e: "pack", c: "craft", ",": "prev", ".": "next", g: "goals", t: "hint", h: "health", f: "eat", q: "question", k: "builder", o: "cue" };
 let canvas = null, hudLine = null, camNow = null, frame = 0, unsaved = 0;
 function leaveWorld() { if (frame) cancelAnimationFrame(frame); frame = 0; if (unsaved) { unsaved = 0; setStory(st); } canvas = null; }
 function paint(cam) {
@@ -283,13 +283,16 @@ function passwordPage() {
   page("password2", "Change my password", (u.salt ? [el("label", { for: "op", text: "Old password" }), old] : []).concat([el("label", { for: "np", text: "New password (empty for none)" }), pw, el("label", { for: "np2", text: "Type the new password again" }), pw2, ok, btn("Back", () => accountPage())]), u.salt ? old : pw, () => accountPage(), "account");
   say("Change your password.", true);
 }
-function settingsPage() {
+// Voice cues belong to the game that is saved, so they need a builder.
+function cueButton() { const g = storyOf(); return g && g.name ? btn("Voice cues, help that comes by itself: " + TK.CUEWORD[g.cues] + ". Change it", () => { TK.nextCues(g); setStory(g); settingsPage(true); }) : null; }
+function settingsPage(onCues) {
+  const cue = cueButton();
   const check = (key, label, after) => { const c = el("input", { type: "checkbox", id: "s_" + key }); c.checked = !!S[key]; c.addEventListener("change", () => { S[key] = c.checked; persist(); if (after) after(); playSound("click"); }); return el("label", {}, [c, document.createTextNode(" " + label)]); };
   const range = (key, label, lo, hi, step) => { const r = el("input", { type: "range", id: "s_" + key, min: lo, max: hi, step: step }); r.value = S[key]; r.addEventListener("change", () => { S[key] = parseFloat(r.value); persist(); }); return el("label", {}, [document.createTextNode(label + " "), r]); };
   const first = check("speech", "Voice (reads every page and every move)");
-  page("settings", "Settings", [first, range("rate", "Voice speed", 0.5, 2.5, 0.1), check("sounds", "Sound effects"), range("effectsVolume", "Effects volume", 0, 100, 5),
-    check("big", "Large text", applyLooks), check("contrast", "High contrast", applyLooks), check("edges", "Black lines around the blocks"), check("smooth", "Smooth movement in the picture"), p_(user ? "Settings are saved for " + user + "." : "You are a guest: settings are not saved."), btn("Help", () => helpPage(() => settingsPage()))], first.querySelector("input"), () => storyPage(), "settings");
-  say("Settings. Voice, sounds and looks.", true);
+  page("settings", "Settings", [first, range("rate", "Voice speed", 0.5, 2.5, 0.1), cue, check("sounds", "Sound effects"), range("effectsVolume", "Effects volume", 0, 100, 5),
+    check("big", "Large text", applyLooks), check("contrast", "High contrast", applyLooks), check("edges", "Black lines around the blocks"), check("smooth", "Smooth movement in the picture"), p_(user ? "Settings are saved for " + user + "." : "You are a guest: settings are not saved."), btn("Help", () => helpPage(() => settingsPage()))], onCues && cue || first.querySelector("input"), () => storyPage(), "settings");
+  say(onCues ? "Voice cues: " + TK.CUEWORD[storyOf().cues] + "." : "Settings. Voice, sounds and looks.", true);
 }
 function helpPage(back) {
   const body = reading(TK.HELP_TEXT + "\n\nSound effects:\n" + Object.keys(SK.SOUND_GUIDE).map(k => SK.SOUND_GUIDE[k]).join(".\n") + ".", "Help");

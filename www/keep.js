@@ -15,7 +15,7 @@ function listOf(a) { return a.length < 2 ? (a[0] || "") : a.slice(0, -1).join(",
 // ---- A new game, and mending old ones
 function newState(seed) {
   return { v: 1, name: "", page: "name", seed: seed >>> 0, rs: seed >>> 0, mode: "adventure", quiz: 1, xp: 0, health: 10, food: 10, level: 1, best: 1, done: false, dog: false,
-    inv: {}, hand: "", worlds: {}, cur: null, tut: null, q: null, seen: [], n: {}, badges: [], brief: false, pop: true, note: "" };
+    inv: {}, hand: "", worlds: {}, cur: null, tut: null, q: null, seen: [], n: {}, badges: [], brief: false, pop: true, cues: 1, note: "" };
 }
 function fixState(g) {
   if (!g || typeof g !== "object" || g.v !== 1) return null;
@@ -429,13 +429,75 @@ function worldKey(st, k) {
   }
   else if (k === "hint") { var tu = tutText(st); if (tu) msg(out, tu); else { var g = goalsLeft(st)[0]; msg(out, w.id === 99 ? "Build whatever you like. Press K for the builder's book." : g ? "Next goal: " + goalLine(st, g) + " " + g.tip : "All goals are done. Go to the gate in the north: press N, choose the castle gate, and then press J."); } }
   else if (k === "builder") { if (free(st)) { st.page = "builder"; out.page = true; } else msg(out, "The builder's book is for Free Build.", "bump"); }
-  if (st.page === "world") after(st, out, wasDone);
+  else if (k === "cue") msg(out, whatNow(st, w), "cue");
+  if (st.page === "world") { after(st, out, wasDone); cues(st, w, out, k); }
   return out;
 }
 function after(st, out, wasLeft) {
   var w = world(st); if (!w) return;
   if (w.id && w.id !== 99) { var left = goalsLeft(st).length; if (left < wasLeft) { st.xp += 15; msg(out, left ? "Goal done! " + left + (left === 1 ? " goal" : " goals") + " to go." : "All goals are done! Now go to the castle gate in the north and answer the Gatekeeper.", left ? "right" : "fanfare"); } checkBadges(st, out); }
   tutCheck(st, out);
+}
+
+// ---- Voice cues: short help that comes by itself after a move: which key works here, where the target is,
+// how far the goals are, and what to watch out for. st.cues: 0 off, 1 some (not the same one again and again), 2 all.
+var MOVES = ["forward", "back", "sideleft", "sideright", "left", "right", "lookup", "lookdown", "looklevel", "jump", "down", "dig", "place", "use", "eat", "journey"], STEPS = MOVES.slice(0, 4), CUEWORD = ["off", "some", "all"];
+function foodIn(st) { return ["berries", "nut", "egg", "milk", "bannock", "porridge", "cake"].some(function (k) { return has(st, k); }); }
+// The keys that work on what is in front: { id, text }, or null.
+function hereCue(st, w) {
+  var t = facing(w), b = get(w, t.x, t.y, t.z), y2, bl;
+  if (t.mob) { var k = t.mob.k; if (k === "sheep" || k === "cow" || k === "hen" || k === "squirrel") { if (t.mob.shorn > w.t) return null; } if (k === "nessa" && !foodIn(st) && !has(st, "oats")) return { id: "nessa0", text: "She would like some food, such as berries." };
+    return { id: k, text: { bogle: "Press X to shoo it.", sheep: "Press Enter to shear it.", cow: "Press Enter to milk it.", hen: "Press Enter to look for an egg.", squirrel: "Press Enter to say hello.", puffin: "Press Enter to say hello.", piper: "Press Enter to talk to him.", nessa: "Press Enter to feed her." }[k] }; }
+  if (w.look === 0 && !usable(b)) { y2 = get(w, t.x, w.y + 1, t.z); if (usable(y2)) b = y2; }
+  bl = BLOCKS[b];
+  if (b === B.gate) return { id: "gate", text: world(st).passed || L0(st) || !goalsLeft(st).length ? "Press Enter to use the gate." : "Finish your goals first. Press G to hear them." };
+  if (usable(b)) { if (b === B.donestone) return null; return { id: bl.key, text: { door: "Press Enter to open it.", dooropen: "Walk through, or press Enter to close it.", qstone: "Press Enter to hear its question.", chest: "Press Enter to open it.", bench: free(st) ? "" : "Press C to craft next to it.", hearth: free(st) ? "" : "Press C to cook or melt next to it.", bed: "Press Enter to sleep.", bell: "Press Enter to ring it.", shelf: "Press Enter to read a line." }[bl.key] }; }
+  if (get(w, w.x, w.y, w.z) === B.ladder) return { id: "onladder", text: "Press Space to climb up, or Z to climb down." };
+  if (b === B.ladder) return { id: "ladder", text: "Walk into it, and then press Space to climb." };
+  if (b === B.water) return w.look === -1 ? { id: "water-1", text: "Press P to put a block in it." } : null;
+  if (b === B.air) return w.look === 0 && stepTo(w, w.x, w.y, w.z, w.f).stop === "water" ? { id: "water", text: "To build a bridge, press Page Down, and then P." } : null;
+  if (bl.tier === 9) return null;
+  if (bl.tier > tier(st)) return { id: "hard" + bl.tier, text: "You need " + an(K.ITEMS["pick" + bl.tier]) + " to dig it." };
+  return { id: "dig:" + bl.key, text: "Press X to dig it." };
+}
+function L0(st) { return st.cur === 0; }
+function targetCue(w) { var t = targetNow(w); return t ? cap(thingName(t.k)) + ": " + rel(w, t.x, t.y, t.z) + "." : ""; }
+function nextCue(st, w) { if (!w.id || w.id === 99 || w.passed) return ""; var g = goalsLeft(st)[0]; return g ? "Next goal: " + (g.n > 1 ? goalLine(st, g) : g.text + ".") + " Press T for a hint." : "All goals are done. Press N, choose the castle gate, and then press J."; }
+// Key O: everything you can do here, also when the cues are off.
+function whatNow(st, w) {
+  var h = hereCue(st, w), a = ahead(w), t = [a || "Nothing is in your way.", h ? h.text : ""];
+  if (st.hand) t.push(K.PLACE[st.hand] ? "P puts down " + K.ITEMS[st.hand] + "." : K.FOOD[st.hand] ? "F eats something." : ""); t.push(targetCue(w)); t.push(L0(st) ? tutText(st) : nextCue(st, w)); return t.filter(Boolean).join(" ");
+}
+function cues(st, w, out, k) {
+  if (!st.cues || MOVES.indexOf(k) < 0) return;
+  var c = w.cue = w.cue || { n: 0, at: {}, idle: 0 }, all = st.cues === 2, list = [], said = out.msgs.map(function (m) { return m.text; }).join(" "), goals = w.id && w.id !== 99 && !w.passed, i;
+  var add = function (text, fn) { if (!text || list.length >= (all ? 3 : 2)) return; list.push(text); if (fn) fn(); }; c.n++;
+  // Danger first: a bogle at your side, low health, and the evening.
+  if (st.mode !== "peaceful" && !free(st) && w.id) {
+    for (i = 1; i < 4; i++) { var d = (w.f + i) % 4, e = mobAt(w, w.x + DIRS[d][0], w.y, w.z + DIRS[d][1]); if (e && e.k === "bogle") { var key = i + "," + w.x + "," + w.z; if (c.bog !== key || all) add(["", "The bogle is on your right. Turn right and press X.", "The bogle is behind you. Turn around and press X.", "The bogle is on your left. Turn left and press X."][i], function () { c.bog = key; }); break; } }
+    if (st.health <= 4) { if (!c.low) add("Your health is low, " + st.health + " of 10. " + (foodIn(st) ? "Press F to eat." : "Look for berry bushes with N."), function () { c.low = 1; }); } else if (st.health > 6) c.low = 0;
+    var day = Math.floor(w.t / DAY), tm = w.t % DAY; if (!K.levelOf(w.id).dark && tm >= DUSK - 15 && tm < DUSK && c.dusk !== day) add("The sun is low. It will be night soon. " + (has(st, "bed") ? "You have a bed with you." : has(st, "torch") ? "Put a torch down near you." : "Light or a bed will keep the bogles away."), function () { c.dusk = day; });
+  }
+  // The key for what is in front, unless a key was just named.
+  var h = hereCue(st, w), front = h ? h.id + "," + w.x + "," + w.y + "," + w.z + "," + w.f + "," + w.look : "";
+  if (h && front !== c.front && !/Press |Well done/.test(said) && (all || c.at[h.id] === undefined || c.n - c.at[h.id] > 40)) add(h.text, function () { c.at[h.id] = c.n; });
+  c.front = front;
+  // Goals: how far you are, what comes next, and when you have all you need.
+  if (goals) {
+    var L = lev(st).goals, now = L.map(function (g) { return goalDone(st, g) ? -1 : (w.n[g.k] || 0); }), was = c.goals, moved = false;
+    if (was && was.length === now.length) for (i = 0; i < now.length; i++) if (now[i] !== was[i]) { moved = true; if (now[i] > 0) add(goalLine(st, L[i])); else if (now[i] < 0 && goalsLeft(st).length) add("Next goal: " + goalsLeft(st)[0].text + "."); }
+    c.goals = now; c.idle = moved ? 0 : c.idle + 1;
+    var ready = ""; goalsLeft(st).forEach(function (g) { var p = g.k.split(":"), r = p[0] === "make" && K.RECIPES.filter(function (q) { return q.id === p[1]; })[0], m, name = K.ITEMS[p[1]]; if (ready) return;
+      if (r) { m = canMake(st, r); if (!m.miss.length) ready = p[1] + (m.place ? "0" : "1") + "|You have everything for " + (r.n === 1 ? an(name).replace(/^a Crown/, "the Crown") : K.PLURAL[r.id] || name + "s") + ". " + (m.place ? "Go to a " + K.ITEMS[m.place] + ", and press C to craft." : "Press C to craft."); }
+      else if (p[0] === "place" && has(st, p[1]) && st.hand !== p[1]) ready = p[1] + "2|You carry " + plural(p[1], has(st, p[1])) + ". Press E to hold " + (has(st, p[1]) === 1 ? "it" : "one") + ", and P to put it down."; });
+    if (ready && ready.split("|")[0] !== c.ready) add(ready.split("|")[1], function () { c.ready = ready.split("|")[0]; c.idle = 0; }); if (!ready) c.ready = "";
+    if (c.idle >= (all ? 25 : 45)) add(nextCue(st, w), function () { c.idle = 0; });
+  }
+  // The way to the target, every few steps.
+  var tg = targetNow(w); if (tg) { var far = Math.abs(tg.x - w.x) + Math.abs(tg.z - w.z), id = tg.k + "," + tg.x + "," + tg.z;
+    if (c.tid !== id) { c.tid = id; c.far = far; c.walk = 0; }
+    if (STEPS.indexOf(k) >= 0 && far > 1 && ++c.walk >= (all ? 2 : 4)) add((far < c.far ? "Closer. " : far > c.far ? "Farther away. " : "") + targetCue(w), function () { c.walk = 0; c.far = far; }); if (k === "journey") { c.far = far; c.walk = 0; } }
+  list.forEach(function (t, i) { msg(out, t, i ? "" : "cue").vol = 0.5; });
 }
 
 // ---- The tutorial: small steps in a quiet meadow. Each waits until you have done it.
@@ -577,11 +639,12 @@ function view(st) {
   case "records": return page("My records", journal(st), [ch("Back", go("hub"))], { back: go("hub") });
   case "guide": return page("The guide", GUIDE, [ch("Back", go(w ? "menu" : "hub"))], { back: go(w ? "menu" : "hub") });
   case "options": { var bk = go(w ? "menu" : "hub"), md = ["peaceful", "adventure", "brave"], ql = ["", "easy", "medium", "hard"]; return page("Game options", "You play in " + st.mode + " mode, with " + ql[st.quiz] + " questions.", [
-    ch("Mode: " + st.mode + ". Change it", run(function () { st.mode = md[(md.indexOf(st.mode) + 1) % 3]; })), ch("Questions: " + ql[st.quiz] + ". Change it", run(function () { st.quiz = st.quiz % 3 + 1; })), ch("What is said while walking: " + (st.brief ? "short" : "full") + ". Change it", run(function () { st.brief = !st.brief; })), ch("Extra questions from Hamish during play: " + (st.pop ? "on" : "off") + ". Change it", run(function () { st.pop = !st.pop; })), ch("Back", bk)], { back: bk }); }
+    ch("Mode: " + st.mode + ". Change it", run(function () { st.mode = md[(md.indexOf(st.mode) + 1) % 3]; })), ch("Questions: " + ql[st.quiz] + ". Change it", run(function () { st.quiz = st.quiz % 3 + 1; })), ch("What is said while walking: " + (st.brief ? "short" : "full") + ". Change it", run(function () { st.brief = !st.brief; })), ch("Voice cues, help that comes by itself: " + CUEWORD[st.cues] + ". Change it", run(function () { nextCues(st); })), ch("Extra questions from Hamish during play: " + (st.pop ? "on" : "off") + ". Change it", run(function () { st.pop = !st.pop; })), ch("Back", bk)], { back: bk }); }
   }
   st.page = "hub"; return view(st);
   function unstick() { var s = land(w).start; w.x = s.x; w.z = s.z; w.y = s.y; w.f = 0; w.look = 0; w.fly = false; while (!open(w, w.x, w.y, w.z) && w.y < H - 2) w.y++; }
 }
+function nextCues(st) { st.cues = (st.cues + 1) % 3; return CUEWORD[st.cues]; }
 function journal(st) {
   var n = st.n, s = function (k) { return n[k] || 0; };
   return st.name + ", " + rankOf(st.xp) + ", with " + st.xp + " experience.\n" + (st.done ? "You finished all ten levels." : "Levels opened: " + st.best + " of 10.") + "\nQuestions answered right: " + s("right") + " of " + s("asked") + ".\nQuestion stones: " + s("stone") + ". Treasure chests: " + s("chest") + ".\nBlocks dug: " + s("dug") + ". Blocks put down: " + s("placed") + ".\nSteps walked: " + s("step") + ". Bogles shooed: " + s("shoo") + ".\n\nBadges, " + st.badges.length + " of " + Object.keys(K.BADGES).length + ":\n" +
@@ -595,16 +658,17 @@ var GUIDE = [
   "Finding\nN: the Finder. Choose what you want to find.\nJ: walk there by yourself. Press J again for the next one of the same kind.\nB: hear where it is. The ping comes from its side, and it gets louder when you are close.",
   "Doing\nX: dig what is in front of you, or shoo a bogle.\nP: put down what you hold.\nEnter: use what is in front of you: open a door or a chest, shear a sheep, milk a cow, ask a question stone, sleep in a bed, talk to Hamish.\nF: eat something.\nQ: hear Hamish's question, when you hear his pipes.",
   "Your things\nE: your pack. C: craft. Comma and period: choose what you hold. Numbers 1 to 9: hold that thing.\nH: health, food and what you hold.\nG: your goals. T: a hint for the next goal, or the lesson again in the tutorial.",
+  "Voice cues\nThe voice helps you by itself while you play. It says which key works on the thing in front of you, if you are getting closer to your target, how far your goals are, and when you have everything to make something. It also warns you about low health, the evening, and a bogle at your side. A soft double note comes before each cue.\nO: what can I do here? This works at any time.\nIn Settings, or in the game options, choose some cues, all cues, or none.",
   "Building\nLook straight ahead and press P twice to build a wall two blocks high.\nPress Page Down once and then P to fill a hole or put a block in water. That is how you build a bridge.\nPress Page Down twice and then P to build a pillar under your own feet. Dig it away with X to come down again.",
   "Tools\nTools work by themselves once you have them. A wooden pick digs stone. A stone pick digs iron. An iron pick digs gold and crystals. An axe gives two logs instead of one. A sword shoos bogles faster.",
   "Bogles\nBogles come out at night and in dark places. They only pinch. They stay away from torches. Tap them with X, sleep in a bed, or choose Peaceful in the game options.",
-  "Questions\nThere are 150 questions about castles, clans, food, music, history, nature, legends, inventions, places and rocks. A wrong answer costs nothing: you hear the right one and try another question. A thistle in your pack can take away one wrong answer.",
+  "Questions\nThere are 360 questions in 24 subjects: castles, clans, food, music, history, nature, legends, inventions, places, rocks, the sea, mines, weather, space, animals, the human body, plants, birds, words, numbers, countries, sports, life in a castle and everyday science. A wrong answer costs nothing: you hear the right one and try another question. A thistle in your pack can take away one wrong answer.",
   "Free Build\nEvery block is free. V: fly. Space goes up and Z goes down. K: the builder's book, which builds a whole tower, cottage, bridge or castle for you.",
   "Everywhere\nControl and S: save your progress. Your game also saves by itself.\nEscape: go back, or the game menu. F1: help. F2: voice on or off. F3: sounds on or off. F5: hear the last message again. On most pages, the numbers choose, and R reads the page again."
 ].join("\n\n");
 var HELP_TEXT = "Scottish Mines, version " + K.VERSION + ".\nA block-building adventure in a Scottish castle, for blind and sighted players.\n\n" + GUIDE + "\n\nScottish Mines is an original game. It is not made by, or connected with, the makers of any other block game.\nCopyright (C) 2026 Carol and Josh (jhdrummer3). Free software: GNU Affero General Public License, version 3 or later.\n\nSign in and save progress: make a profile with your name, and a password if you like. Your game then saves by itself, and Control and S saves at any time. Each person at this computer or phone has their own game. Nothing is sent anywhere.\n\nThe voices are natural Piper voices that work without the internet. The storyteller is Alba, from the University of Edinburgh (Creative Commons Attribution 4.0). Hamish and the Gatekeeper use the Northern English Male voice, from OpenSLR 83 (Creative Commons Attribution-ShareAlike 4.0).";
 // The world page, after a page closes: something to say first.
 function greeting(st) { var g = st.greet || ""; delete st.greet; return g; }
-return { VERSION: K.VERSION, APP_NAME: K.APP_NAME, HELP_TEXT: HELP_TEXT, GUIDE: GUIDE, TUT: TUT, newState: newState, fixState: fixState, view: view, worldKey: worldKey, journal: journal, rankOf: rankOf, hud: hud, greeting: greeting, tutText: tutText, checkBadges: checkBadges,
+return { VERSION: K.VERSION, APP_NAME: K.APP_NAME, HELP_TEXT: HELP_TEXT, GUIDE: GUIDE, TUT: TUT, newState: newState, fixState: fixState, view: view, worldKey: worldKey, journal: journal, rankOf: rankOf, hud: hud, greeting: greeting, tutText: tutText, nextCues: nextCues, CUEWORD: CUEWORD, checkBadges: checkBadges,
   world: world, land: land, get: get, put: put, facing: facing, finder: finder, flood: flood, goalsLeft: goalsLeft, goalDone: goalDone, openWorld: openWorld, has: has, isNight: isNight, holdables: holdables, litNear: litNear, DIRS: DIRS, COMPASS: COMPASS, DAY: DAY, DUSK: DUSK, tier: tier };
 })();

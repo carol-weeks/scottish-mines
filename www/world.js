@@ -4,7 +4,7 @@
 // All names, places and creatures of the game are original.
 "use strict";
 var TKW = (function () {
-var VERSION = "1.1.1", APP_NAME = "Scottish Mines";
+var VERSION = "1.2.0", APP_NAME = "Scottish Mines";
 var W = 32, H = 16, G = 5;   // the land is 32 by 32 blocks, 16 high; the grass is at height 5
 // ---- Blocks: [key, name, color, digging tool (0 hand, 1 wooden pick, 2 stone pick, 3 iron pick, 9 never), what you get, flags, material]
 // Flags: s = solid, o = you cannot see through it, p = a small thing you can walk through. Never change the order: saved games use it.

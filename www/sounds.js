@@ -53,7 +53,7 @@ function arp(b, t0, notes, step, kind, vol, pan, len) { notes.forEach(function (
 
 // ---- Sound effects (all made here) -----------------------------------------------------------------------
 var SOUND_GUIDE = {
-  click: "a soft tick when you choose something", hello: "a little harp when you sign in", chime: "chimes for the main menu", right: "a bright chime for a right answer or a finished goal", wrong: "two low notes for a wrong answer",
+  cue: "a soft double note before a voice cue", click: "a soft tick when you choose something", hello: "a little harp when you sign in", chime: "chimes for the main menu", right: "a bright chime for a right answer or a finished goal", wrong: "two low notes for a wrong answer",
   badge: "a pop and chimes for a new badge", cheer: "a crowd cheering", fanfare: "a fanfare when all goals are done", page: "a page turning when a list opens", turn: "a short swish when you turn",
   step_grass: "a step on grass", step_stone: "a step on stone", step_wood: "a step on wood, or on a ladder", step_sand: "a step on sand", bump: "a thump when something is in the way", jump: "a hop", thud: "a thud when you land",
   dig_dirt: "digging earth", dig_stone: "a pick on stone", dig_wood: "chopping wood", dig_glass: "breaking glass or crystal", clang: "a clang when something is too hard to dig", place_stone: "setting a stone", place_wood: "setting wood", place_soft: "putting down something soft",
@@ -67,6 +67,7 @@ function pipeNotes(b, t0, notes, step, vol) { var t = t0; notes.forEach(function
 function drone(b, t0, dur, vol) { tone(b, t0, dur, mtof(45), mtof(45), "saw", vol, -0.3, "pad", 0.002); tone(b, t0, dur, mtof(57), mtof(57) * 1.002, "saw", vol * 0.7, 0.3, "pad"); }
 function knocks(b, n, gap, f, vol) { for (var i = 0; i < n; i++) { tone(b, i * gap, 0.12, f, f * 0.6, "sine", vol, 0, "pluck"); noise(b, i * gap, 0.05, vol * 0.6, 0, false, 40); } }
 var SOUNDS = {
+  cue: function (b) { tone(b, 0, 0.16, 784, 784, "sine", 0.3, -0.15, "pluck"); tone(b, 0.09, 0.22, 988, 988, "sine", 0.3, 0.15, "pluck"); },
   click: function (b) { tone(b, 0, 0.04, 1400, 1200, "sine", 0.25, 0, "pluck"); },
   hello: function (b) { arp(b, 0, [62, 66, 69, 74, 78], 0.12, "tri", 0.28, 0, 0.9); },
   chime: function (b) { arp(b, 0, [74, 78, 81], 0.2, "sine", 0.26, 0, 0.8); },
@@ -127,7 +128,7 @@ var SOUNDS = {
   bell: function (b) { [0, 1.1].forEach(function (t) { [196, 392, 470, 588, 784].forEach(function (f, i) { tone(b, t, 2 - i * 0.25, f, f * 0.999, "sine", 0.22 / (1 + i * 0.6), (i % 3 - 1) * 0.3, "pluck"); }); }); },
   ding: function (b) { tone(b, 0, 0.6, mtof(84), mtof(84), "sine", 0.22, 0, "pluck"); }
 };
-var SOUND_LEN = { hello: 1.5, chime: 1.3, right: 0.7, wrong: 0.7, cheer: 1.7, fanfare: 1.3, page: 0.4, turn: 0.2, step_grass: 0.2, step_stone: 0.2, step_wood: 0.2, step_sand: 0.3, bump: 0.2, jump: 0.2, click: 0.1, craft: 1, gate: 2.3, harp: 1.3, pipes: 2.8, piper: 1.1, tune: 12.2, eat: 0.8, faint: 1.4, tummy: 0.8, sleep: 2.1, rooster: 1.3, owl: 1.2, bird: 1.2, wind: 1.7,
+var SOUND_LEN = { cue: 0.35, hello: 1.5, chime: 1.3, right: 0.7, wrong: 0.7, cheer: 1.7, fanfare: 1.3, page: 0.4, turn: 0.2, step_grass: 0.2, step_stone: 0.2, step_wood: 0.2, step_sand: 0.3, bump: 0.2, jump: 0.2, click: 0.1, craft: 1, gate: 2.3, harp: 1.3, pipes: 2.8, piper: 1.1, tune: 12.2, eat: 0.8, faint: 1.4, tummy: 0.8, sleep: 2.1, rooster: 1.3, owl: 1.2, bird: 1.2, wind: 1.7,
   sheep: 0.7, cow: 1.2, hen: 0.8, squirrel: 0.5, puffin: 1, nessa: 2, bell: 3.2, ding: 0.7, bogle: 0.7, knock: 0.7, clang: 0.6 };
 var SOUND_NAMES = Object.keys(SOUNDS);
 function finish(b) { for (var c = 0; c < 2; c++) { var ch = c ? b.r : b.l; for (var i = 0; i < ch.length; i++) ch[i] = Math.tanh(ch[i] * 1.1) * 0.92; } return b; }

@@ -9,6 +9,7 @@ Scottish Mines is an original game. It is not made by, or connected with, the ma
 ## How to get it
 
 - Linux: `curl -fsSL https://raw.githubusercontent.com/sona-groop/scottish-mines/main/scripts/build-linux.sh | bash`
+- Or download ScottishMines-Linux-Installer.sh from the release page, and run: `bash ScottishMines-Linux-Installer.sh`
 - Windows: ScottishMines-Setup.exe on the release page.
 - Android: ScottishMines.apk on the release page.
 - Any web browser, iPhone too: https://sona-groop.github.io/scottish-mines/
@@ -41,7 +42,7 @@ Your first ten minutes in the castle: dig 4 pine logs. Turn 2 of them into plank
 - N: Finder. J: walk to the target. B: where the target is.
 - L: look around. R: what is near. I: where am I. Page Up, Page Down and Home: look up, down and ahead.
 - E: pack. C: craft. Comma, period and 1 to 9: choose what you hold. F: eat.
-- G: goals. T: hint. H: health. Q: Hamish's question. K: builder's book, in Free Build.
+- O: what can I do here? G: goals. T: hint. H: health. Q: Hamish's question. K: builder's book, in Free Build.
 - Escape: go back, or the game menu. F1: help. F2: voice. F3: sounds. F5: hear it again. Control and S: save.
 
 Every key is also a button on the screen, for phones and for the mouse.
@@ -54,6 +55,10 @@ Make a profile with your name, and a password if you like. The game then saves b
 
 All voices are natural Piper voices that work without the internet, on Linux, Windows and Android. A Scottish voice, Alba, tells the story. Hamish the ghost piper and the Gatekeeper have a man's voice. In a plain web browser, the voice of your device talks instead. See VOICES.md.
 
+## Voice cues
+
+The voice helps you by itself while you play. After a soft double note, it says which key works on the thing in front of you, if you are getting closer to your target, how far your goals are, and when you have everything to make something. It warns you about low health, the evening, and a bogle at your side. Press O at any time to hear what you can do. In Settings, choose some cues, all cues, or none.
+
 ## Made for everybody
 
 - Nothing hurries you. Time only passes when you do something.
@@ -63,7 +68,7 @@ All voices are natural Piper voices that work without the internet, on Linux, Wi
 - Peaceful, Adventure and Brave modes, and easy, medium and hard questions.
 - A wrong answer costs nothing. You hear the right one, and a fact to remember.
 
-There are 150 questions about nature, castles, clans, music, food, history, legends, inventions, places and rocks.
+There are 360 questions in 24 subjects, such as castles, clans, music, mines, the sea, space, animals and everyday science.
 
 ## For developers
 

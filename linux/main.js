@@ -118,10 +118,10 @@ class Audio {
 const TABS = [["story", "_Play"], ["journal", "_Records"], ["account", "Sign _In and Save Progress"], ["settings", "Setti_ngs"], ["about", "_About"]];
 const WORLD_KEYS = [["forward", "Walk forward", "Up arrow or W"], ["back", "Walk back", "Down arrow or S"], ["left", "Turn left", "Left arrow"], ["right", "Turn right", "Right arrow"], ["dig", "Dig, or shoo", "X"], ["place", "Put down", "P"], ["use", "Use, open or talk", "Enter"], ["jump", "Climb or jump", "Space"],
   ["find", "Finder", "N"], ["journey", "Walk to target", "J"], ["beacon", "Where is my target", "B"], ["look", "Look around", "L"], ["scan", "What is near", "R"], ["where", "Where am I", "I"], ["pack", "My pack", "E"], ["craft", "Craft", "C"], ["prev", "Hold previous", "Comma"], ["next", "Hold next", "Period"],
-  ["goals", "Goals", "G"], ["hint", "Hint", "T"], ["health", "Health and food", "H"], ["eat", "Eat", "F"], ["question", "Hamish's question", "Q"], ["sideleft", "Step left", "A"], ["sideright", "Step right", "D"], ["lookup", "Look up", "Page Up"], ["lookdown", "Look down", "Page Down"], ["looklevel", "Look ahead", "Home"], ["down", "Climb down", "Z"], ["menu", "Game menu", "Escape"]];
+  ["goals", "Goals", "G"], ["hint", "Hint", "T"], ["cue", "What can I do here", "O"], ["health", "Health and food", "H"], ["eat", "Eat", "F"], ["question", "Hamish's question", "Q"], ["sideleft", "Step left", "A"], ["sideright", "Step right", "D"], ["lookup", "Look up", "Page Up"], ["lookdown", "Look down", "Page Down"], ["looklevel", "Look ahead", "Home"], ["down", "Climb down", "Z"], ["menu", "Game menu", "Escape"]];
 const FREE_KEYS = [["builder", "Builder's book", "K"], ["fly", "Fly", "V"]];
 const KEYMAP = { Up: "forward", w: "forward", Down: "back", s: "back", Left: "left", Right: "right", a: "sideleft", d: "sideright", x: "dig", p: "place", Return: "use", Enter: "use", space: "jump", z: "down", v: "fly", n: "find", j: "journey", b: "beacon", l: "look", r: "scan", i: "where",
-  Page_Up: "lookup", Prior: "lookup", Page_Down: "lookdown", Next: "lookdown", Home: "looklevel", e: "pack", c: "craft", comma: "prev", period: "next", g: "goals", t: "hint", h: "health", f: "eat", q: "question", k: "builder" };
+  Page_Up: "lookup", Prior: "lookup", Page_Down: "lookdown", Next: "lookdown", Home: "looklevel", e: "pack", c: "craft", comma: "prev", period: "next", g: "goals", t: "hint", h: "health", f: "eat", q: "question", k: "builder", o: "cue" };
 class Win {
   constructor(app) {
     this.store = loadStore(); this.user = null; this.signedIn = false; this.timers = [];
@@ -402,18 +402,24 @@ class Win {
     this.page("password2", "Change my password", (u.salt ? [ob] : []).concat([pb, pb2, ok, this.button("_Back", () => this.accountPage())]), u.salt ? old : pin, () => this.accountPage(), "account");
     this.say("Change your password. " + (u.salt ? "Type your old password first." : "Type a new password, twice."), true);
   }
-  settingsPage() {
+  settingsPage(onCues) {
     const st = this.settings;
     const check = (label, key, after) => { const c = Gtk.CheckButton.new_with_mnemonic(label); c.set_active(!!st[key]); this.name(c, label.replace(/_/g, "")); c.connect("toggled", () => { st[key] = c.get_active(); this.persist(); if (after) after(); this.audio.play("click"); }); return c; };
     const scale = (label, key, lo, hi, step) => { const box = new Gtk.Box({ spacing: 8 }), sc = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, lo, hi, step); sc.set_value(st[key]); sc.set_hexpand(true);
       const l = Gtk.Label.new_with_mnemonic(label); l.set_mnemonic_widget(sc); this.name(sc, label.replace(/_/g, "").replace(/:$/, ""));
       sc.connect("value-changed", () => { st[key] = Math.round(sc.get_value()); this.persist(); }); box.pack_start(l, false, false, 0); box.pack_start(sc, true, true, 0); return box; };
     const first = check("_Voice (reads every page and every move)", "speech");
-    this.page("settings", "Settings", [first, check("Read _buttons aloud as I move", "speakMenus"), scale("Voice _speed:", "rate", 90, 320, 5),
+    this.page("settings", "Settings", [first, check("Read _buttons aloud as I move", "speakMenus"), this.cueButton(), scale("Voice _speed:", "rate", 90, 320, 5),
       check("Sound e_ffects", "sounds"), scale("Effects vo_lume:", "effectsVolume", 0, 100, 5),
       check("_Large text", "large", () => this.applyStyle()), check("High c_ontrast", "contrast", () => this.applyStyle()), check("_Black lines around the blocks", "edges"), check("Smooth _movement in the picture", "smooth"),
-      this.label(this.user ? "Settings are saved for " + this.user + "." : "You are a guest: settings are not saved."), this.button("He_lp", () => this.helpPage(() => this.settingsPage()))], first, () => this.storyPage(), "settings");
-    this.say("Settings. Voice, sounds and looks.", true);
+      this.label(this.user ? "Settings are saved for " + this.user + "." : "You are a guest: settings are not saved."), this.button("He_lp", () => this.helpPage(() => this.settingsPage()))], onCues && this.cueBox || first, () => this.storyPage(), "settings");
+    this.say(onCues ? "Voice cues: " + TK.CUEWORD[this.storyOf().cues] + "." : "Settings. Voice, sounds and looks.", true);
+  }
+  // Voice cues belong to the game that is saved, so they need a builder.
+  cueButton() {
+    const g = this.storyOf(); if (!g || !g.name) return null;
+    const words = () => "Voice cues, help that comes by itself: " + TK.CUEWORD[g.cues], b = this.plain(words() + ". Change it", () => { TK.nextCues(g); this.setStory(g); this.settingsPage(true); });
+    this.cueBox = b; return b;
   }
   helpPage(back) {
     const text = TK.HELP_TEXT + "\n\nSound effects:\n" + Object.keys(NS.SK.SOUND_GUIDE).map(k => NS.SK.SOUND_GUIDE[k]).join(".\n") + ".";
@@ -465,6 +471,9 @@ function selfTest(w) {
   w.saveNow(); check(w.pageId === "account", "a guest who saves is asked to sign in");
   w.carry = w.guestGame; w.useProfile("Sam"); check(w.pageId === "which", "which game?"); w.setStory(w.guestGame); w.storyPage(); w.saveNow();
   check(JSON.parse(readText(PROFILES)).users.Sam.game.name === "Guesty", "the guest's game is saved under the name");
+  // Voice cues: the button in Settings, and the key O in the world.
+  w.settingsPage(); const cue0 = w.storyOf().cues; check(w.cueBox, "the cue button"); w.cueBox.clicked(); check(w.storyOf().cues === (cue0 + 1) % 3 && w.win.get_focus() === w.cueBox && /Voice cues: all/.test(w.lastText), "voice cues change, and keep the focus: " + w.lastText);
+  w.storyPage(); w.keyFn("1"); check(w.area && w.keyFn("o") && /Next goal/.test(w.lastText), "key O: " + w.lastText); print("KEY O SAYS " + w.lastText);
   w.journalPage(); w.settingsPage(); w.helpPage(() => {}); w.signInPage(); w.newProfilePage();
   print("SELFTEST OK tutorial and level 1 won with the keys of the real window, " + r.count() + " moves, a picture takes " + Math.round(t / frames / 1000) + " ms, " + TK.rankOf(w.st.xp));
   w.quit();
