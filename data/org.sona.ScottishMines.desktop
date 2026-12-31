@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Scottish Mines
-Comment=Build with blocks in a Scottish castle, and answer questions to open the gates.
-Exec=scottish-mines
-Icon=org.sona.ScottishMines
-Terminal=false
-Categories=Game;AdventureGame;
-Keywords=blocks;building;castle;Scotland;trivia;quiz;crafting;accessible;blind;
